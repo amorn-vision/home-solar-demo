@@ -182,3 +182,14 @@ html[data-brand=banana] .brand-slot{padding-right:4px}
 .hero.wx-night[data-wx=cloudy]::after{opacity:.4;filter:blur(1.5px)}.hero.wx-night[data-wx=rain]::after{display:none}
 .theme-pop{background:color-mix(in srgb,var(--bg) 97%,#000)!important;backdrop-filter:none!important;clip-path:none!important}
 @media (max-width:520px){html[data-brand=banana] .hdr .ttl h1,html[data-brand=amorn] .hdr .ttl h1{display:none}.hdr-btns .pill-btn{min-width:40px;padding:7px 9px}.brand-slot img{max-width:120px}.dc-row>b{min-width:62px;font-size:11px}}
+
+/* 2D energy-flow (sankey): racing neon strokes, no moving dots */
+@keyframes he-flow-run { to { stroke-dashoffset: -160; } }
+.sk-under{opacity:.28;stroke-linecap:round}
+.sk-glow{opacity:.32;stroke-linecap:round}
+.sk-base{opacity:.55;stroke-linecap:round}
+.sk-run,.sk-run-core{animation:he-flow-run 1.8s linear infinite;opacity:.95}
+.sk-run-core{opacity:.85}
+html[data-theme=dark] .sk-base,html[data-theme=tech] .sk-base,html[data-theme=aurora] .sk-base{opacity:.4}
+html[data-theme=dark] .sk-glow,html[data-theme=tech] .sk-glow,html[data-theme=aurora] .sk-glow{opacity:.5}
+html[data-theme=banana] .sk-under{opacity:.35}html[data-theme=light] .sk-under{opacity:.3}

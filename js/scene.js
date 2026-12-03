@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203';
-import { evStatus } from './ev.js?v=20261203';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203';
-import { createWeatherFx } from './wxfx.js?v=20261203';
-import { createFlow } from './flow.js?v=20261203';
+import { buildHouse } from './model.js?v=20261203b';
+import { evStatus } from './ev.js?v=20261203b';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203b';
+import { createWeatherFx } from './wxfx.js?v=20261203b';
+import { createFlow } from './flow.js?v=20261203b';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -158,7 +158,7 @@ export async function createScene(el) {
   function goFront() { stopRot(); const from = cam.position.clone(), to = homePos(), t0 = performance.now(); const a0 = azOf(from) , a1 = azOf(to); let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const r0 = Math.hypot(from.x - C.x, from.z - C.z), r1 = Math.hypot(to.x - C.x, to.z - C.z);
     tween = t => { const k = Math.min(1, (t - t0) / 900), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, a = a0 + da * e, r = r0 + (r1 - r0) * e; cam.position.set(C.x + Math.sin(a) * r, from.y + (to.y - from.y) * e, C.z + Math.cos(a) * r); if (k >= 1) tween = null; }; requestRender(); }
   function setMode(m) {
-    mode = m; if (m !== '3d') stopRot(); controls.enableRotate = m === '3d'; flow.group.visible = m === '3d';
+    mode = m; if (m !== '3d') stopRot(); controls.enableRotate = m === '3d'; flow.group.visible = true;
     const from = cam.position.clone(), to = m === '3d' ? homePos() : topPos(), t0 = performance.now();
     tween = t => { const k = Math.min(1, (t - t0) / 900), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; cam.position.lerpVectors(from, to, e); if (k >= 1) tween = null; };
     arcGroup.visible = sunMesh.visible = m === '3d' ? true : false; if (m === '3d') updateSun(new Date());
