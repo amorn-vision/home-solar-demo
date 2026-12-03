@@ -1,5 +1,6 @@
 // Procedural house model built from data/house.json
 import * as THREE from 'three';
+import { buildSigenStor } from './sigenstor.js?v=20261203d';
 
 const KIND_COLOR = {
   room: 0xf3e6cf, hall: 0xe9e1d4, wet: 0xcfe3ef, balcony: 0xd9d4cc,
@@ -613,37 +614,63 @@ export function buildHouse(data) {
     return g;
   }
   const carSpecs = evCfg.cars || [
-    { id: 'left', model: 'BYD M6', kind: 'mpv', color: '#f4f3ef', L: 4.71, W: 1.81, H: 1.69, wb: 2.8, x: 15.85, z: 6.2 },
+    { id: 'left', model: 'BYD M6', kind: 'mpv', color: '#f4f3ef', L: 4.71, W: 1.81, H: 1.69, wb: 2.8, x: 16.20, z: 6.2 },
     { id: 'right', model: 'BYD ATTO 3', kind: 'suv', color: '#c9cbcc', L: 4.455, W: 1.875, H: 1.615, wb: 2.72, x: 18.85, z: 6.2 }];
   const carObjs = carSpecs.map(c => { const o = buildCar(c); cars.add(o); return o; });
   f1.add(cars);
-  // EV charger (wall unit) + cable + charging pulse
+  // SigenStor stack (v3 silhouette, flyer proportions) in place of the old wall charger + session cable
   const ev = { state: 'off' };
   if (evCfg.charger) {
-    const [cx, cy, cz] = evCfg.charger.pos;
-    const wb = new THREE.Group(); wb.name = 'ev-charger';
-    wb.add(bb(cx, cy - 0.38, cz - 0.24, cx + 0.17, cy + 0.38, cz + 0.24, std('#e9ebee', { roughness: 0.4 })));
-    wb.add(bb(cx + 0.17, cy + 0.05, cz - 0.13, cx + 0.18, cy + 0.25, cz + 0.13, std('#20262c', { roughness: 0.2 })));
-    const led = new THREE.MeshBasicMaterial({ color: 0x9aa3ab }); wb.add(bb(cx + 0.17, cy - 0.06, cz - 0.1, cx + 0.181, cy - 0.03, cz + 0.1, led));
-    wb.add(bb(cx + 0.06, cy - 0.5, cz - 0.05, cx + 0.16, cy - 0.38, cz + 0.05, std('#1c1d1f'))); // cable gland
+    const [cx, , cz] = evCfg.charger.pos;
+    const stor = buildSigenStor({ batteries: evCfg.batteries ?? 2, evdc: evCfg.evdc !== false });
+    const wb = stor.root; wb.name = 'sigenstor';
+    // Front of the stack faces +X (into the carport). Back sits just off the living-room wall at x=14.35.
+    wb.rotation.y = Math.PI / 2;
+    const y0 = evCfg.charger.floorY ?? 0.2;
+    const backX = evCfg.charger.backX ?? 14.52; // wall at x=14.35 is 0.2 m thick, so its carport face is ~14.45
+    wb.position.set(backX + stor.depth / 2, y0, cz);
     f1.add(wb);
-    const port0 = new THREE.Vector3(cx + 0.11, cy - 0.5, cz);
+    wb.updateMatrixWorld(true);
+    const loop = wb.getObjectByName('sigen-loop');
+    const gun = wb.getObjectByName('sigen-gun');
+    const gland = wb.getObjectByName('sigen-gland');
+    const port0 = new THREE.Vector3();
+    if (stor.anchors.holder) port0.copy(stor.anchors.holder);
+    else if (stor.anchors.evdc) port0.copy(stor.anchors.evdc);
+    wb.localToWorld(port0);
+    const glandW = new THREE.Vector3();
+    if (gland) gland.getWorldPosition(glandW); else glandW.copy(port0);
     // fixed default car (Modbus has no vehicle identity): ev.default_car = car id, else the car whose real charge port is nearest the charger
     const nearest = carObjs.reduce((a, o) => (o.userData.port.distanceTo(port0) < a.userData.port.distanceTo(port0) ? o : a));
     const target = carObjs.find(o => o.userData.car.id && o.userData.car.id === evCfg.default_car) || nearest;
-    const pp = target.userData.port, pn = target.userData.portN; // nearest car by its real charge-port position
-    const curve = new THREE.CatmullRomCurve3([port0, new THREE.Vector3(port0.x + 0.08, 0.1, port0.z + 0.15), new THREE.Vector3((port0.x + pp.x) / 2, 0.06, (port0.z + pp.z) / 2), new THREE.Vector3(pp.x + pn.x * 0.3, 0.6, pp.z + 0.3), new THREE.Vector3(pp.x + pn.x * 0.12, pp.y - 0.05, pp.z + 0.04), pp]);
-    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.018, 6, false), std('#111214', { roughness: 0.7 })); cable.name = 'ev-cable'; cable.castShadow = false;
+    const pp = target.userData.port, pn = target.userData.portN;
+    const mid = new THREE.Vector3().lerpVectors(glandW, pp, 0.5);
+    const curve = new THREE.CatmullRomCurve3([
+      glandW.clone(),
+      new THREE.Vector3(glandW.x + 0.15, y0 + 0.08, glandW.z + 0.05),
+      new THREE.Vector3(mid.x, y0 + 0.06, mid.z),
+      new THREE.Vector3(pp.x + pn.x * 0.35, 0.55, pp.z + 0.15),
+      new THREE.Vector3(pp.x + pn.x * 0.12, pp.y - 0.04, pp.z + 0.04),
+      pp.clone(),
+    ], false, 'catmullrom', 0.25);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.011, 8, false), std('#111214', { roughness: 0.7 })); cable.name = 'ev-cable'; cable.castShadow = false;
     const plug = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.16), std('#1b1c1e')); plug.position.copy(pp).addScaledVector(pn, 0.05); plug.rotation.y = Math.PI / 2;
     const haloMat = new THREE.MeshBasicMaterial({ color: 0x35e07a, transparent: true, opacity: 0.55, depthWrite: false });
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10), haloMat); halo.position.copy(pp);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x35e07a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.26, 28), ringMat); ring.position.copy(pp).addScaledVector(pn, 0.03); ring.rotation.y = -Math.PI / 2;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.5), haloMat); bar.position.set(pp.x + pn.x * 0.005, 1.12, target.userData.car.z); // green strip on the car's side glass (charging indicator)
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.5), haloMat); bar.position.set(pp.x + pn.x * 0.005, 1.12, target.userData.car.z);
     const grp = new THREE.Group(); grp.name = 'ev-session'; grp.add(cable, plug); const glow = new THREE.Group(); glow.add(halo, ring, bar); grp.add(glow); cars.add(grp);
+    const setDocked = docked => { if (loop) loop.visible = docked; if (gun) gun.visible = docked; };
     Object.assign(ev, {
-      car: target.userData.car, charger: port0, port: pp,
-      setState(s) { ev.state = s === 'charging' || s === 'plugged' ? s : 'off'; grp.visible = ev.state !== 'off'; glow.visible = ev.state === 'charging'; led.color.setHex(ev.state === 'charging' ? 0x35e07a : ev.state === 'plugged' ? 0x3b8fe0 : 0x9aa3ab); ev.tick(0); },
+      car: target.userData.car, charger: port0, port: pp, sigenstor: stor,
+      setState(s) {
+        ev.state = s === 'charging' || s === 'plugged' ? s : 'off';
+        grp.visible = ev.state !== 'off';
+        glow.visible = ev.state === 'charging';
+        setDocked(ev.state === 'off');
+        ev.tick(0);
+      },
       tick(t) { const k = 0.5 + 0.5 * Math.sin(t / 1000 * Math.PI * 1.6); halo.scale.setScalar(1 + 0.7 * k); haloMat.opacity = 0.65 - 0.45 * k; ring.scale.setScalar(1 + 0.5 * k); ringMat.opacity = 0.9 - 0.6 * k; },
     });
     ev.setState(evCfg.defaultState || 'off');

@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203c';
-import { evStatus } from './ev.js?v=20261203c';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203c';
-import { createWeatherFx } from './wxfx.js?v=20261203c';
-import { createFlow } from './flow.js?v=20261203c';
+import { buildHouse } from './model.js?v=20261203d';
+import { evStatus } from './ev.js?v=20261203d';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203d';
+import { createWeatherFx } from './wxfx.js?v=20261203d';
+import { createFlow } from './flow.js?v=20261203d';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -62,7 +62,7 @@ export async function createScene(el) {
 
   const house = buildHouse(data); if (house.cars) house.cars.visible = true; scene.add(house.root); // parked EVs: BYD M6 (left), ATTO 3 (right)
   const fx = createWeatherFx({ scene, renderer, hemi, sunLight, center: C, groundMats: [ground.material, hillMat, treeMat], house });
-  const flow = createFlow(scene);
+  const flow = createFlow(scene, house);
   const WXR = { cond: 'sunny', tod: 'auto' }; // requested weather + time-of-day (auto = real sun position)
 
   // sun arc
@@ -129,7 +129,7 @@ export async function createScene(el) {
   // camera / controls
   const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
   const controls = new OrbitControls(cam, renderer.domElement);
-  controls.enableDamping = true; controls.target.copy(C); controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 12; controls.maxDistance = 80;
+  controls.enableDamping = true; controls.target.copy(C); controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 2.2; controls.maxDistance = 80;
   controls.autoRotate = false; controls.enablePan = false; // rotation is driven by our own spin-then-settle-at-front logic below
   let idleTimer;
   controls.addEventListener('start', () => { dragging = true; poke(); stopRot(); requestRender(); });
@@ -212,6 +212,22 @@ export async function createScene(el) {
     get wx() { return { ...WXR, night: fx.state.night }; },
     rot: { toggle() { rot.on ? stopRot() : startRot(); return rot.on; }, front: goFront, get on() { return rot.on; }, onChange(f) { rot.cb = f; f(rot.on); } },
     flowDebug: () => Object.fromEntries(Object.entries(flow.edges).map(([k, e]) => [k, +e.kw.toFixed(2)])),
+    lookSigen(dist = 2.5) {
+      const root = house.ev?.sigenstor?.root; if (!root) return false;
+      root.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3());
+      stopRot();
+      controls.minDistance = 1.2;
+      controls.target.copy(c);
+      cam.position.set(c.x + 1.25, Math.max(c.y + 1.15, 1.55), c.z + 2.15);
+      controls.update();
+      cam.position.set(c.x + 1.25, Math.max(c.y + 1.15, 1.55), c.z + 2.15);
+      controls.update();
+      requestRender();
+      const info = { c: c.toArray(), min: b.min.toArray(), max: b.max.toArray(), cam: cam.position.toArray() };
+      window.__sigen = info; return info;
+    },
+
     setActive(a) { active = a; if (a) { lastT = 0; poke(); resize(); requestRender(); } },
     sunNow: () => sunPos(bkk(new Date()), bkk(new Date()).min),
   };

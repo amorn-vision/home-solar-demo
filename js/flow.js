@@ -1,28 +1,16 @@
-// Animated energy-flow lines on the 3D house: continuous neon / comet-streak tubes
-// (no moving dots). Direction and speed follow signed kW; hidden below MIN_KW.
+// Animated energy-flow lines on the 3D house: thin neon / comet-streak tubes
+// on straight orthogonal (right-angle) runs that meet at the SigenStor inverter.
+// Direction and speed follow signed kW; hidden below MIN_KW.
 // Hub: PV → Inverter → Home / Battery / Grid / EV. Battery, grid and EV are bidirectional
-// (discharge, import/export, V2H). Soft glow is faked with a wider tube — no bloom pass,
-// so a tablet can keep a steady frame rate.
+// (discharge, import/export, V2H). Soft glow is faked with a wider tube — no bloom pass.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 
 export const MIN_KW = 0.05;
 const COL = { pv: 0xffb300, home: 0x3b8fe0, battery: 0x2fbf71, grid: 0xa08cff, ev: 0xff7a45 };
-const N = {
-  pv: new THREE.Vector3(8.7, 10.3, 5.4), inv: new THREE.Vector3(16.8, 3.4, 1.8),
-  home: new THREE.Vector3(8.0, 3.4, 9.0), battery: new THREE.Vector3(14.5, 0.9, 4.2),
-  grid: new THREE.Vector3(19.8, 1.4, 10.0), ev: new THREE.Vector3(16.6, 1.1, 7.0),
-};
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const EDGES = {
-  pv:      { key: 'pv',      pts: [N.pv, V(12.5, 11.4, 4), V(16.8, 9, 2.4), V(16.8, 5.6, 1.9), N.inv], col: COL.pv },
-  home:    { key: 'home',    pts: [N.inv, V(15.5, 4.6, 4.2), V(12.5, 4.8, 8.2), N.home], col: COL.home },
-  battery: { key: 'battery', pts: [N.inv, V(16.2, 2.2, 3.0), N.battery], col: COL.battery },
-  grid:    { key: 'grid',    pts: [N.grid, V(20.2, 2.6, 6.6), V(18.8, 3.6, 3.4), N.inv], col: COL.grid },
-  ev:      { key: 'ev',      pts: [N.inv, V(17.6, 3.0, 4.2), V(17.0, 2.0, 6.0), N.ev], col: COL.ev },
-};
-const LBL_T = { pv: 0.3, home: 0.62, battery: 0.6, grid: 0.42, ev: 0.7 };
-const TUBULAR = 64, RADIAL = 6; // enough for a smooth ribbon; cheap on a tablet
+const LBL_T = { pv: 0.35, home: 0.55, battery: 0.45, grid: 0.45, ev: 0.55 };
+const TUBULAR = 96, RADIAL = 6, FILLET = 0.07;
 
 const VERT = /* glsl */`
   varying vec2 vUv;
@@ -31,7 +19,6 @@ const VERT = /* glsl */`
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
-// uv.x = along the path (0–1), uv.y = around the tube. Comet streaks race along x.
 const FRAG = /* glsl */`
   uniform vec3 uColor;
   uniform float uPhase;
@@ -75,11 +62,99 @@ function flowMat(color, soft) {
   });
 }
 
-export function createFlow(scene) {
+function worldOf(root, local) {
+  const p = local.clone();
+  root.updateMatrixWorld(true);
+  return root.localToWorld(p);
+}
+
+/** Axis-aligned waypoints, one axis at a time. */
+function axisSteps(from, to, order = 'xzy') {
+  const pts = [from.clone()];
+  let cur = from.clone();
+  for (const ax of order) {
+    if (Math.abs(to[ax] - cur[ax]) < 1e-4) continue;
+    cur = cur.clone(); cur[ax] = to[ax];
+    pts.push(cur);
+  }
+  return pts;
+}
+
+function joinOrtho(stages, order = 'xzy') {
+  const pts = [];
+  for (let i = 0; i < stages.length - 1; i++) {
+    const step = axisSteps(stages[i], stages[i + 1], order);
+    if (pts.length) step.shift();
+    pts.push(...step);
+  }
+  return pts;
+}
+
+/** Piecewise-linear path with a tight fillet at each corner so TubeGeometry stays stable. */
+function orthoCurve(pts, fillet = FILLET) {
+  const clean = [];
+  for (const p of pts) {
+    if (!clean.length || clean[clean.length - 1].distanceTo(p) > 1e-4) clean.push(p.clone());
+  }
+  const path = new THREE.CurvePath();
+  if (clean.length < 2) return path;
+  if (clean.length === 2) { path.add(new THREE.LineCurve3(clean[0], clean[1])); return path; }
+  const cut = (a, b, r) => a.clone().add(b.clone().sub(a).normalize().multiplyScalar(Math.min(r, a.distanceTo(b) * 0.45)));
+  let prev = clean[0];
+  for (let i = 1; i < clean.length - 1; i++) {
+    const b = clean[i], c = clean[i + 1];
+    const r = Math.min(fillet, b.distanceTo(prev) * 0.45, b.distanceTo(c) * 0.45);
+    const p1 = cut(b, prev, r), p2 = cut(b, c, r);
+    if (prev.distanceTo(p1) > 1e-4) path.add(new THREE.LineCurve3(prev, p1));
+    path.add(new THREE.QuadraticBezierCurve3(p1, b, p2));
+    prev = p2;
+  }
+  const last = clean[clean.length - 1];
+  if (prev.distanceTo(last) > 1e-4) path.add(new THREE.LineCurve3(prev, last));
+  return path;
+}
+
+function layout(house) {
+  const stor = house?.ev?.sigenstor;
+  const root = stor?.root;
+  const A = stor?.anchors || {};
+  const inv = root && A.inverter ? worldOf(root, A.inverter) : V(14.65, 0.72, 6.8);
+  const bats = (A.batteries || []).map(b => worldOf(root, b));
+  const bat = bats[0] || V(inv.x, inv.y - 0.35, inv.z);
+  const evdc = root && A.evdc ? worldOf(root, A.evdc) : V(inv.x, inv.y - 0.19, inv.z);
+  const holder = root && A.holder ? worldOf(root, A.holder) : evdc.clone();
+
+  let pv = V(8.7, 10.3, 5.4);
+  if (house?.solar) {
+    house.solar.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(house.solar);
+    if (isFinite(b.max.y)) { b.getCenter(pv); pv.y = b.max.y + 0.35; }
+  }
+  const home = V(8.0, 3.2, 7.2);
+  const grid = V(20.0, 1.35, 10.2);
+
+  // Stack front faces +X; a little in front of the inverter face is the wiring hub.
+  const hub = V(inv.x + 0.10, inv.y, inv.z);
+  const leftZ = hub.z + 0.14, rightZ = hub.z - 0.14;
+
+  return {
+    inv, hub,
+    routes: {
+      pv:      { col: COL.pv,      pts: joinOrtho([pv, V(hub.x, pv.y, hub.z), hub], 'xzy') },
+      home:    { col: COL.home,    pts: joinOrtho([hub, V(home.x, hub.y, hub.z), V(home.x, hub.y, home.z), home], 'xyz') },
+      grid:    { col: COL.grid,    pts: joinOrtho([grid, V(grid.x, hub.y, grid.z), V(grid.x, hub.y, hub.z), hub], 'xyz') },
+      battery: { col: COL.battery, pts: joinOrtho([hub, V(hub.x, hub.y, leftZ), V(hub.x, bat.y, leftZ), V(bat.x + 0.08, bat.y, leftZ), V(bat.x + 0.08, bat.y, bat.z)], 'xyz') },
+      ev:      { col: COL.ev,      pts: joinOrtho([hub, V(hub.x, hub.y, rightZ), V(hub.x, evdc.y, rightZ), V(evdc.x + 0.08, evdc.y, rightZ), evdc, holder], 'xyz') },
+    },
+  };
+}
+
+export function createFlow(scene, house) {
   const group = new THREE.Group(); group.renderOrder = 50; scene.add(group);
+  const { inv, hub, routes } = layout(house);
   const edges = {};
-  for (const [k, e] of Object.entries(EDGES)) {
-    const curve = new THREE.CatmullRomCurve3(e.pts, false, 'catmullrom', 0.35), len = curve.getLength();
+  for (const [k, e] of Object.entries(routes)) {
+    const curve = orthoCurve(e.pts), len = Math.max(0.01, curve.getLength());
     const underMat = new THREE.MeshBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
     const under = new THREE.Mesh(new THREE.BufferGeometry(), underMat);
     const glow = new THREE.Mesh(new THREE.BufferGeometry(), flowMat(e.col, true));
@@ -87,17 +162,23 @@ export function createFlow(scene) {
     for (const m of [under, glow, core]) { m.renderOrder = 50; m.frustumCulled = false; m.visible = false; }
     core.renderOrder = 51;
     const d = document.createElement('div'); d.className = 'flow-lbl'; d.style.setProperty('--c', '#' + e.col.toString(16).padStart(6, '0'));
-    const lbl = new CSS2DObject(d); lbl.position.copy(curve.getPoint(LBL_T[k] ?? 0.5)).add(V(0, 0.9, 0)); lbl.visible = false;
+    const lbl = new CSS2DObject(d);
+    try { lbl.position.copy(curve.getPointAt(LBL_T[k] ?? 0.5)).add(V(0, 0.35, 0)); }
+    catch { lbl.position.copy(hub).add(V(0, 0.4, 0)); }
+    lbl.visible = false;
     group.add(under, glow, core, lbl);
     edges[k] = { curve, len, under, glow, core, lbl, d, kw: 0, phase: Math.random(), rad: 0, bucket: -1, count: Math.max(2, Math.round(len / 5.2)) };
   }
-  const invD = document.createElement('div'); invD.className = 'scene-lbl inv'; invD.innerHTML = '<i style="background:#7dd3fc"></i><span class="n">INVERTER</span>';
-  const invL = new CSS2DObject(invD); invL.position.copy(N.inv).add(V(0, 1.2, 0)); group.add(invL);
-  const node = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, depthTest: false, transparent: true, opacity: 0.95, toneMapped: false }));
-  node.position.copy(N.inv); node.renderOrder = 52; group.add(node);
+  const invD = document.createElement('div'); invD.className = 'scene-lbl inv'; invD.innerHTML = '<i style="background:#7dd3fc"></i><span class="n">SigenStor</span>';
+  const invL = new CSS2DObject(invD); invL.position.copy(inv).add(V(0.15, 0.28, 0)); group.add(invL);
+  const node = new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, depthTest: false, transparent: true, opacity: 0.95, toneMapped: false }),
+  );
+  node.position.copy(hub); node.renderOrder = 52; group.add(node);
 
-  const radOf = kw => 0.022 + 0.008 * Math.min(Math.sqrt(kw), 3.2); // thin neon; kW only nudges thickness
-  const speedOf = kw => 1.5 + 1.15 * Math.min(kw, 10); // metres / second along the path
+  const radOf = kw => 0.022 + 0.008 * Math.min(Math.sqrt(kw), 3.2);
+  const speedOf = kw => 1.5 + 1.15 * Math.min(kw, 10);
 
   function build(e, rad) {
     e.under.geometry.dispose(); e.glow.geometry.dispose(); e.core.geometry.dispose();
