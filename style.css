@@ -103,3 +103,82 @@ main{padding:0 16px}
 html[data-theme=dark] .hero{filter:brightness(.9)}
 .scene-lbl{padding:2px 7px 2px 5px;font-size:10px;gap:4px;background:rgba(255,255,255,.86);box-shadow:0 1px 5px rgba(0,0,0,.16)}
 .scene-lbl i{width:6px;height:6px}.scene-lbl .n{font-size:8.5px;letter-spacing:.3px}
+
+/* ================= v2 · pitch upgrade: header tools, weather/scenario strip, themes, wide/fullscreen layout ================= */
+.hdr{gap:10px;position:relative}.hdr .ttl{flex:1;min-width:0}.brand-slot{display:flex;align-items:center;flex:none}.brand-slot img{display:block;max-width:150px;object-fit:contain}
+.hdr-btns{display:flex;gap:8px;flex:none}.hdr-btns .pill-btn{min-width:44px;padding:7px 11px}
+.theme-pop{position:absolute;right:0;top:100%;z-index:40;width:min(340px,92vw);margin-top:6px;box-shadow:0 12px 40px rgba(0,0,0,.28)}.theme-pop[hidden]{display:none}
+.th-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.th-sw{border:2px solid var(--line);background:var(--soft);border-radius:14px;padding:7px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.th-sw em{font-style:normal;font-size:11.5px;color:var(--ink)}.th-chip{display:block;width:100%;height:30px;border-radius:9px;border:1px solid rgba(128,128,128,.35)}
+.th-sw.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.br-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.br-row .seg button.on{outline:2px solid var(--acc)}
+.hero-chip.r{left:auto;right:10px}
+.hero-tools{position:absolute;right:10px;top:10px;z-index:4;display:flex;gap:6px}
+.hero-tools button{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(20,28,36,.55);color:#fff;font-size:16px;cursor:pointer;backdrop-filter:blur(6px)}
+.hero-tools button:hover{background:rgba(20,28,36,.8)}
+.demo-ctl{margin-top:10px;padding:8px 10px}.dc-row{display:flex;align-items:center;gap:8px;padding:3px 0}.dc-row>b{font-size:12px;color:var(--mut);white-space:nowrap;min-width:84px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:2px 1px}.chips button{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 11px;font-size:12.5px;white-space:nowrap;cursor:pointer;color:var(--ink)}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:var(--onacc,#fff);font-weight:600}
+.flow-lbl{font:600 11px/1 "IBM Plex Sans Thai",system-ui;color:#fff;background:color-mix(in srgb,var(--c) 82%,#000);border-radius:999px;padding:3px 8px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.55)}
+.scene-lbl.inv{background:rgba(14,30,48,.9);color:#e8f6ff}.scene-lbl.inv .n{color:#9fd8f5}
+.set-row .theme-picker{width:100%}
+/* wide screens (PC / tablet landscape / fullscreen): app grows, hero left + cards right */
+@media (min-width:980px){
+  .app{max-width:1280px;padding-bottom:30px}.topbar{padding-left:28px;padding-right:28px}main{padding:0 28px}
+  .tabs{max-width:none;left:0;transform:none}
+  #v-home:not([hidden]){display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,1fr);grid-template-rows:repeat(5,auto) 1fr;gap:12px 20px;align-items:start}
+  #v-home .hero{grid-column:1;grid-row:1/span 5;height:calc(100vh - 210px);min-height:460px;max-height:none;position:sticky;top:96px}
+  #v-home .demo-ctl{grid-column:1;grid-row:6;margin-top:0}
+  #v-home>:not(.hero):not(.demo-ctl){grid-column:2}
+  #v-home .big{margin:0}
+}
+html.is-fs .topbar{padding-top:6px}
+/* pseudo fullscreen (iPhone etc.): the 3D hero fills the screen */
+html.pfs .systems,html.pfs .tabs,html.pfs .big,html.pfs .cells,html.pfs .ev-card,html.pfs .list,html.pfs .weather,html.pfs .hdr .ttl,html.pfs #viewBtn,html.pfs #themeBtn{display:none}
+html.pfs .hero{position:fixed;inset:0;height:100dvh;max-height:none;border-radius:0;z-index:30;margin:0}html.pfs .hdr{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:60}
+html.pfs .demo-ctl{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:31;margin:0}
+
+/* ---- theme: Cyber HUD (high-tech cyan) ---- */
+html[data-theme=tech]{--bg:#040912;--card:rgba(9,22,40,.86);--ink:#dff7ff;--mut:#7ea6bf;--line:rgba(34,229,255,.24);--soft:rgba(34,229,255,.07);--acc:#22e5ff;--onacc:#00222b;--shadow:0 0 0 1px rgba(34,229,255,.12),0 0 22px rgba(34,229,255,.1);--tab:#06101dee;--pv:#ffd23f}
+html[data-theme=tech] body{background:radial-gradient(1200px 600px at 80% -10%,rgba(34,229,255,.12),transparent 60%),linear-gradient(rgba(34,229,255,.045) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,rgba(34,229,255,.045) 1px,transparent 1px) 0 0/36px 36px,#040912}
+html[data-theme=tech] .card,html[data-theme=tech] .cell,html[data-theme=tech] .item{border:1px solid var(--line);backdrop-filter:blur(6px);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));border-radius:4px}
+html[data-theme=tech] .hdr h1,html[data-theme=tech] .big-n{text-shadow:0 0 18px rgba(34,229,255,.55);letter-spacing:.5px}
+html[data-theme=tech] .hero{border:1px solid var(--line);border-radius:6px;box-shadow:0 0 30px rgba(34,229,255,.18),inset 0 0 40px rgba(34,229,255,.06);filter:none}
+html[data-theme=tech] .pill-btn{background:rgba(34,229,255,.08);border-color:var(--line);color:var(--acc)}
+html[data-theme=tech] .badge{background:rgba(34,229,255,.1);color:#7df2ff;border-color:rgba(34,229,255,.4)}
+html[data-theme=tech] .sys.on{box-shadow:0 0 14px rgba(34,229,255,.4)}html[data-theme=tech] .tabs a.on{text-shadow:0 0 10px var(--acc)}
+html[data-theme=tech] .scene-lbl{background:rgba(5,16,30,.86);color:#dff7ff;border:1px solid rgba(34,229,255,.5);box-shadow:0 0 10px rgba(34,229,255,.35)}html[data-theme=tech] .scene-lbl .n{color:#7df2ff}
+html[data-theme=tech] .hero-chip{background:rgba(5,16,30,.8);color:#9fefff;border:1px solid var(--line)}
+html[data-theme=tech] .seg button.on{background:rgba(34,229,255,.16);color:var(--acc)}
+/* ---- theme: Aurora Glass (violet / aqua glassmorphism) ---- */
+html[data-theme=aurora]{--bg:#120a2e;--card:rgba(255,255,255,.075);--ink:#f4f0ff;--mut:#b2a8d8;--line:rgba(255,255,255,.16);--soft:rgba(255,255,255,.07);--acc:#7cf4d0;--onacc:#06241c;--shadow:0 8px 32px rgba(8,2,40,.45);--tab:#1a1040ee;--pv:#ffd166}
+html[data-theme=aurora] body{background:radial-gradient(900px 520px at 12% 0%,rgba(124,244,208,.22),transparent 60%),radial-gradient(900px 600px at 95% 15%,rgba(167,98,255,.35),transparent 60%),radial-gradient(800px 500px at 50% 110%,rgba(56,160,255,.25),transparent 60%),#120a2e;background-attachment:fixed}
+html[data-theme=aurora] .card,html[data-theme=aurora] .cell,html[data-theme=aurora] .item,html[data-theme=aurora] .pill-btn,html[data-theme=aurora] .sys{border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+html[data-theme=aurora] .big-n{background:linear-gradient(90deg,#7cf4d0,#b388ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=aurora] .hero{border:1px solid rgba(255,255,255,.25);border-radius:26px}
+html[data-theme=aurora] .badge{background:rgba(124,244,208,.14);color:#b9fbe8;border-color:rgba(124,244,208,.4)}
+html[data-theme=aurora] .scene-lbl{background:rgba(24,12,60,.72);color:#f4f0ff;border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(8px)}html[data-theme=aurora] .scene-lbl .n{color:#cdbfff}
+html[data-theme=aurora] .hero-chip{background:rgba(24,12,60,.7);color:#e9e2ff}
+html[data-theme=aurora] .seg button.on{background:rgba(255,255,255,.16);color:#fff}
+/* ---- theme: Banana Solar (brand colours from bnnsolar.in.th: black #000 · yellow #FFDD00 · white) ---- */
+html[data-theme=banana]{--bg:#f7f7f4;--card:#ffffff;--ink:#0b0b0b;--mut:#6a6a63;--line:#e4e4dc;--soft:#f3f2e8;--acc:#0b0b0b;--yel:#ffdd00;--onacc:#0b0b0b;--shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(0,0,0,.07);--tab:#ffffffee;--pv:#ffdd00}
+html[data-theme=banana] .topbar{background:#fff;border-bottom:3px solid var(--yel)}
+html[data-theme=banana] .hdr h1{font-size:18px;color:#0b0b0b}
+html[data-theme=banana] .chips button.on,html[data-theme=banana] .seg button.on,html[data-theme=banana] .sys.on{background:var(--yel);border-color:#0b0b0b;color:#0b0b0b}
+html[data-theme=banana] .sys.on{box-shadow:none}
+html[data-theme=banana] .tabs a.on{color:#0b0b0b}html[data-theme=banana] .tabs a.on svg{fill:var(--yel);stroke:#0b0b0b}
+html[data-theme=banana] .pill-btn{background:#0b0b0b;color:#ffdd00;border-color:#0b0b0b}
+html[data-theme=banana] .big-n{color:#0b0b0b;background:linear-gradient(transparent 62%,var(--yel) 62%);display:inline-block;padding:0 10px}
+html[data-theme=banana] .card,html[data-theme=banana] .cell,html[data-theme=banana] .item{border:1px solid var(--line);border-radius:14px}
+html[data-theme=banana] .cell{border-top:3px solid var(--yel)}
+html[data-theme=banana] .hero{border:2px solid #0b0b0b}
+html[data-theme=banana] .badge{background:#0b0b0b;color:#ffdd00;border-color:#0b0b0b}
+html[data-theme=banana] .th-sw.on{box-shadow:0 0 0 3px var(--yel)}
+html[data-theme=banana] .brand-slot img{height:36px!important}
+html[data-theme=banana] .toast{background:#0b0b0b;color:#ffdd00}
+html[data-brand=banana] .brand-slot{padding-right:4px}
+.hero.wx-night::after{content:"";position:absolute;left:9%;top:9%;width:46px;height:46px;border-radius:50%;z-index:2;pointer-events:none;background:radial-gradient(circle at 36% 34%,#fffdf0,#e9e5c9 62%,#c9c6ad);box-shadow:0 0 34px 12px rgba(190,205,255,.45),inset -7px -4px 0 rgba(120,130,160,.18)}
+.hero.wx-night[data-wx=cloudy]::after{opacity:.4;filter:blur(1.5px)}.hero.wx-night[data-wx=rain]::after{display:none}
+.theme-pop{background:color-mix(in srgb,var(--bg) 97%,#000)!important;backdrop-filter:none!important;clip-path:none!important}
+@media (max-width:520px){html[data-brand=banana] .hdr .ttl h1,html[data-brand=amorn] .hdr .ttl h1{display:none}.hdr-btns .pill-btn{min-width:40px;padding:7px 9px}.brand-slot img{max-width:120px}.dc-row>b{min-width:62px;font-size:11px}}

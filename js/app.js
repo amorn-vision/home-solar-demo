@@ -1,18 +1,19 @@
-import { createAdapter, Sim } from './data.js';
-import { applyEv } from './ev.js';
-import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js';
+import { createAdapter, Sim } from './data.js?v=20261203';
+import { applyEv } from './ev.js?v=20261203';
+import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261203';
+import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261203';
 
 const $ = s => document.querySelector(s);
 const ds = await createAdapter();
+const WX = createWeather(() => S.scene);
+const SCN = createScenarios(() => poll(), h => WX.setHint(h));
+if (ds.demo) { $('#scnRow').hidden = false; $('#scnChips').innerHTML = SCN.html; document.querySelector('[data-scn="' + (new URLSearchParams(location.search).get('scn') || localStorage.getItem('he.scn') || 'cycle') + '"]')?.classList.add('on'); }
 const S = { tab: 'home', range: 'today', view: 'chart', snap: null, scene: null, refresh: +(localStorage.getItem('he.refresh') || 5), timer: null };
 const kw = x => f2(Math.abs(x ?? 0));
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); };
 
-// ---------- theme ----------
-function setTheme(t) { document.documentElement.dataset.theme = t; localStorage.setItem('he.theme', t); document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); }
-setTheme(new URLSearchParams(location.search).get('theme') || localStorage.getItem('he.theme') || 'light');
-$('#themeSeg').onclick = e => e.target.dataset.t && setTheme(e.target.dataset.t);
+// ---------- theme + brand (js/hubui.js) ----------
+initThemes();
 $('#refSeg').onclick = e => { if (!e.target.dataset.s) return; S.refresh = +e.target.dataset.s; localStorage.setItem('he.refresh', S.refresh); markSeg('#refSeg', 's', S.refresh); loop(); };
 $('#notiSeg').onclick = e => { if (!e.target.dataset.n) return; localStorage.setItem('he.noti', e.target.dataset.n); markSeg('#notiSeg', 'n', e.target.dataset.n); };
 function markSeg(sel, key, val) { document.querySelectorAll(sel + ' button').forEach(b => b.classList.toggle('on', b.dataset[key] == val)); }
@@ -62,7 +63,7 @@ function renderHome(s) {
 // EV DC charger card (status, power, session energy/duration, car SOC)
 const dur = sec => { sec = Math.max(0, Math.round(sec || 0)); return `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')} ชม.`; };
 function renderEvCard(s) {
-  const e = s.ev, on = e.power_kw > 0.05, soc = e.vehicle_soc_pct, sec = e.session_s ?? (e.session_min || 0) * 60;
+  const e = s.ev, on = Math.abs(e.power_kw) > 0.05, soc = e.vehicle_soc_pct, sec = e.session_s ?? (e.session_min || 0) * 60;
   $('#evCard').innerHTML = `<div class="ev-top"><div class="ev-ic">🚗</div><div class="ev-t"><b>ที่ชาร์จรถ EV DC</b><span class="ev-pill ${on ? 'on' : ''}">${e.state_th || '–'}</span></div>
     <div class="ev-kw">${kw(e.power_kw)}<small>kW</small></div><div class="chev" style="color:var(--mut);font-size:22px">›</div></div>
     <div class="ev-grid"><div><i>รอบชาร์จนี้</i><b>${f1(e.session_kwh)}</b> <small>kWh</small></div><div><i>ระยะเวลา</i><b>${dur(sec)}</b></div>
@@ -195,7 +196,7 @@ async function render() {
 }
 let tick = 0;
 async function poll() {
-  try { S.snap = applyEv(await ds.snapshot()); } catch (e) { console.warn(e); } // EV status shared by card + 3D (+ ?ev= override)
+  try { let sn = await ds.snapshot(); if (ds.demo) sn = SCN.apply(sn); S.snap = applyEv(sn); } catch (e) { console.warn(e); } // EV status shared by card + 3D (+ ?ev= override)
   if (S.tab === 'energy' || S.tab === 'device') { // charts: refresh at most once a minute so tooltips stay put
     if (tick++ % Math.max(1, Math.round(60 / S.refresh))) { if (S.snap) $('#clock').textContent = S.snap.ts.slice(11, 16); return; }
   }
@@ -207,9 +208,13 @@ $('#viewBtn').onclick = () => { if (!S.scene) return; const m = S.scene.mode ===
 
 await poll(); route(); loop(); loadWeather();
 try {
-  const { createScene } = await import('./scene.js');
+  const { createScene } = await import('./scene.js?v=20261203');
   S.scene = await createScene($('#hero'));
   $('#heroLoading').remove(); S.scene.setActive(S.tab === 'home'); if (S.snap) S.scene.update(S.snap);
+  const rb = $('#rotBtn'); S.scene.rot.onChange(on => { rb.textContent = on ? '⏸' : '▶'; rb.title = on ? 'หยุดหมุน' : 'หมุนบ้าน (จบที่หน้าบ้าน)'; });
+  rb.onclick = () => S.scene.rot.toggle(); $('#frontBtn').onclick = () => S.scene.rot.front();
+  WX.apply(); window.__scene = S.scene;
   if (new URLSearchParams(location.search).get('view') === '2d') $('#viewBtn').click();
 } catch (e) { console.error(e); $('#heroLoading').textContent = 'แสดงโมเดล 3D ไม่ได้บนอุปกรณ์นี้'; }
+initFullscreen(toast);
 window.__ready = true;

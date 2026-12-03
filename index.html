@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏡</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20261203">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body>
@@ -22,18 +22,26 @@
       <button class="sys" data-sys="net" title="เน็ตเวิร์ก">📶<span>เน็ตเวิร์ก</span></button>
     </nav>
     <header class="hdr">
-      <div>
+      <div class="brand-slot" id="brandSlot" hidden></div>
+      <div class="ttl">
         <h1 id="title">บ้านของฉัน</h1>
         <div class="status"><span class="dot"></span><span id="stTxt">ออนไลน์</span> · <span id="clock">--:--</span> น. <span class="badge" id="demoBadge" title="ตัวเลขจำลอง ยังไม่ได้ต่อเครื่องจริง">ข้อมูลตัวอย่าง</span></div>
       </div>
-      <button class="pill-btn" id="viewBtn" aria-label="สลับมุมมอง 3D / 2D">2D</button>
+      <div class="hdr-btns"><button class="pill-btn" id="themeBtn" aria-label="เลือกธีม" title="เลือกธีม">🎨</button><button class="pill-btn" id="fsBtn" aria-label="เต็มจอ" title="เต็มจอ (F)">⛶</button><button class="pill-btn" id="viewBtn" aria-label="สลับมุมมอง 3D / 2D">2D</button></div>
+      <div class="theme-pop card" id="themePop" hidden><b>ธีม & โลโก้</b><div class="theme-picker"></div></div>
     </header>
   </div>
 
   <main id="views">
     <!-- HOME -->
     <section class="view" id="v-home">
-      <div class="hero" id="hero"><div class="hero-chip" id="sunChip">☀ --</div><div class="hero-loading" id="heroLoading">กำลังโหลดโมเดลบ้าน…</div></div>
+      <div class="hero" id="hero"><div class="hero-chip" id="sunChip">☀ --</div><div class="hero-chip r" id="wxChip">…</div>
+        <div class="hero-tools"><button id="rotBtn" title="หมุน / หยุดหมุน">⏸</button><button id="frontBtn" title="กลับมุมหน้าบ้าน">🏠</button></div><div class="hero-loading" id="heroLoading">กำลังโหลดโมเดลบ้าน…</div></div>
+      <div class="card demo-ctl" id="demoCtl">
+        <div class="dc-row"><b>สภาพอากาศ</b><div class="chips"><button data-wx="auto">อัตโนมัติ</button><button data-wx="sunny">☀️ แดดดี</button><button data-wx="cloudy">⛅ ครึ้ม</button><button data-wx="rain">🌧 ฝนตก</button></div></div>
+        <div class="dc-row"><b>ช่วงเวลา</b><div class="chips"><button data-tod="auto">อัตโนมัติ</button><button data-tod="day">🌞 กลางวัน</button><button data-tod="night">🌙 กลางคืน</button></div></div>
+        <div class="dc-row" id="scnRow" hidden><b>สถานการณ์ตัวอย่าง</b><div class="chips" id="scnChips"></div></div>
+      </div>
       <div class="big">
         <div class="big-n"><span id="bigKwh">–</span><small>kWh</small></div>
         <div class="big-s">ผลิตไฟฟ้าวันนี้ · Solar ทั้งหมด</div>
@@ -75,7 +83,7 @@
     <section class="view" id="v-settings" hidden>
       <h2 class="pg-t">ตั้งค่า</h2>
       <div class="card">
-        <div class="set-row"><b>ธีม</b><div class="seg sm" id="themeSeg"><button data-t="os">ตาม OS</button><button data-t="light">สว่าง</button><button data-t="dark">มืด</button></div></div>
+        <div class="set-row"><b>ธีม</b><div class="theme-picker"></div></div>
         <div class="set-row"><b>รีเฟรชข้อมูล</b><div class="seg sm" id="refSeg"><button data-s="5">5 วิ</button><button data-s="10">10 วิ</button><button data-s="30">30 วิ</button><button data-s="60">1 นาที</button></div></div>
         <div class="set-row"><b>แจ้งเตือน</b><div class="seg sm" id="notiSeg"><button data-n="all">ตลอดวัน</button><button data-n="day">06–22 น.</button><button data-n="off">ปิด</button></div></div>
         <p class="note">การแจ้งเตือนยังเป็นตัวอย่าง จะเปิดใช้ได้เมื่อต่อข้อมูลจริง</p>
@@ -93,6 +101,6 @@
   </nav>
   <div class="toast" id="toast"></div>
 </div>
-<script type="module" src="./js/app.js"></script>
+<script type="module" src="./js/app.js?v=20261203"></script>
 </body>
 </html>

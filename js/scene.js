@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js';
-import { evStatus } from './ev.js';
-import { sunPos, sunTimes, bkk } from './sim.js';
+import { buildHouse } from './model.js?v=20261203';
+import { evStatus } from './ev.js?v=20261203';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203';
+import { createWeatherFx } from './wxfx.js?v=20261203';
+import { createFlow } from './flow.js?v=20261203';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -59,6 +61,9 @@ export async function createScene(el) {
   }
 
   const house = buildHouse(data); if (house.cars) house.cars.visible = true; scene.add(house.root); // parked EVs: BYD M6 (left), ATTO 3 (right)
+  const fx = createWeatherFx({ scene, renderer, hemi, sunLight, center: C, groundMats: [ground.material, hillMat, treeMat], house });
+  const flow = createFlow(scene);
+  const WXR = { cond: 'sunny', tod: 'auto' }; // requested weather + time-of-day (auto = real sun position)
 
   // sun arc
   const arcGroup = new THREE.Group(); scene.add(arcGroup);
@@ -89,13 +94,17 @@ export async function createScene(el) {
       arcGroup.add(tube);
       for (const m of [rise, set]) { const s = sunPos(p, m); const d = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff8a3d })); d.position.copy(ORIGIN).addScaledVector(dirOf(s.az, 0), R); arcGroup.add(d); }
     }
-    const s = sunPos(p, p.min), day = s.elev > 0;
-    sunMesh.visible = day;
+    let s = sunPos(p, p.min);
+    const night = WXR.tod === 'night' || (WXR.tod === 'auto' && s.elev <= 0);
+    if (WXR.tod === 'day' && s.elev < 12) s = { az: 115, elev: 52 }; // manual "day" shown at night: pleasant afternoon sun
+    const day = !night;
+    sunMesh.visible = day && WXR.cond === 'sunny' && mode === '3d';
     sunMesh.position.copy(ORIGIN).addScaledVector(dirOf(s.az, s.elev), R);
     sunLight.position.copy(day ? sunMesh.position : ORIGIN.clone().add(new THREE.Vector3(-10, 30, 12)));
-    sunLight.intensity = day ? 0.8 + 1.8 * Math.min(1, s.elev / 40) : 0.35;
+    sunLight.intensity = day ? 0.8 + 1.8 * Math.min(1, Math.max(s.elev, 8) / 40) : 0.35;
     sunLight.color.setHex(day && s.elev < 15 ? 0xffd2a0 : day ? 0xfff1dc : 0x9fb4ff);
     hemi.intensity = day ? 1.3 : 0.75;
+    fx.set({ cond: WXR.cond, night }); fx.light();
     renderer.shadowMap.needsUpdate = true; requestRender();
     return s;
   }
@@ -121,17 +130,35 @@ export async function createScene(el) {
   const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
   const controls = new OrbitControls(cam, renderer.domElement);
   controls.enableDamping = true; controls.target.copy(C); controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 12; controls.maxDistance = 80;
-  controls.autoRotate = true; controls.autoRotateSpeed = 0.55; controls.enablePan = false;
+  controls.autoRotate = false; controls.enablePan = false; // rotation is driven by our own spin-then-settle-at-front logic below
   let idleTimer;
-  controls.addEventListener('start', () => { dragging = true; poke(); controls.autoRotate = false; clearTimeout(idleTimer); requestRender(); });
-  controls.addEventListener('end', () => { dragging = false; endT = performance.now(); requestRender(); idleTimer = setTimeout(() => { if (mode === '3d') { controls.autoRotate = true; requestRender(); } }, 6000); });
+  controls.addEventListener('start', () => { dragging = true; poke(); stopRot(); requestRender(); });
+  controls.addEventListener('end', () => { dragging = false; endT = performance.now(); requestRender(); });
   controls.addEventListener('change', () => requestRender());
   let mode = '3d';
-  function homePos() { const a = el.clientWidth / Math.max(el.clientHeight, 1), dist = 60 / Math.min(1.2, Math.max(0.7, a * 0.8)); return C.clone().add(new THREE.Vector3(0.35, 0.36, 0.86).normalize().multiplyScalar(dist)); }
+  function homePos() { const a = el.clientWidth / Math.max(el.clientHeight, 1), dist = 54 / Math.min(1.2, Math.max(0.7, a * 0.8)); return C.clone().add(new THREE.Vector3(0.35, 0.36, 0.86).normalize().multiplyScalar(dist)); }
   function topPos() { const a = el.clientWidth / Math.max(el.clientHeight, 1); return new THREE.Vector3(C.x, 30 + 26 / Math.min(a, 1.4), C.z + 0.01); }
   cam.position.copy(homePos());
+  // ---- rotation: spin one turn, then ease to the front-of-house 3/4 angle (street side) and stop. No model rebuild: only the camera moves.
+  const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), rot = { on: false, spun: 0, settle: false, cb: null };
+  const azOf = v => Math.atan2(v.x - C.x, v.z - C.z), frontAz = () => azOf(homePos());
+  function emitRot() { rot.cb?.(rot.on); }
+  function startRot(full = true) { if (mode !== '3d') return; rot.on = true; rot.spun = full ? 0 : TAU; rot.settle = false; emitRot(); requestRender(); }
+  function stopRot() { if (rot.on) { rot.on = false; emitRot(); } }
+  function stepRot(dt) {
+    if (!rot.on || dragging || tween) return;
+    const rem = (((frontAz() - azOf(cam.position)) % TAU) + TAU) % TAU;
+    let d;
+    if (!rot.settle) { d = 0.42 * dt; rot.spun += d; if (rot.spun >= TAU && rem < 1.1) rot.settle = true; }
+    else { if (rem < 0.004 || rem > TAU - 0.004) { rot.on = false; emitRot(); return; } d = Math.min(Math.max(rem * 1.7, 0.035) * dt, rem); }
+    const v = cam.position.clone().sub(C).applyAxisAngle(UP, d);
+    if (rot.settle) { const h = homePos().sub(C), k = 1 - Math.exp(-2.5 * dt), r0 = Math.hypot(v.x, v.z), r1 = Math.hypot(h.x, h.z), r = r0 + (r1 - r0) * k; v.x *= r / r0; v.z *= r / r0; v.y += (h.y - v.y) * k; }
+    cam.position.copy(C).add(v);
+  }
+  function goFront() { stopRot(); const from = cam.position.clone(), to = homePos(), t0 = performance.now(); const a0 = azOf(from) , a1 = azOf(to); let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const r0 = Math.hypot(from.x - C.x, from.z - C.z), r1 = Math.hypot(to.x - C.x, to.z - C.z);
+    tween = t => { const k = Math.min(1, (t - t0) / 900), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, a = a0 + da * e, r = r0 + (r1 - r0) * e; cam.position.set(C.x + Math.sin(a) * r, from.y + (to.y - from.y) * e, C.z + Math.cos(a) * r); if (k >= 1) tween = null; }; requestRender(); }
   function setMode(m) {
-    mode = m; controls.autoRotate = m === '3d'; controls.enableRotate = m === '3d';
+    mode = m; if (m !== '3d') stopRot(); controls.enableRotate = m === '3d'; flow.group.visible = m === '3d';
     const from = cam.position.clone(), to = m === '3d' ? homePos() : topPos(), t0 = performance.now();
     tween = t => { const k = Math.min(1, (t - t0) / 900), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; cam.position.lerpVectors(from, to, e); if (k >= 1) tween = null; };
     arcGroup.visible = sunMesh.visible = m === '3d' ? true : false; if (m === '3d') updateSun(new Date());
@@ -141,18 +168,18 @@ export async function createScene(el) {
   new ResizeObserver(resize).observe(el); resize();
 
   // ---- render on demand: only while dragging/damping, tweening, or (throttled) auto-rotating ----
-  const ROT_FPS = MOBILE ? 15 : 30, ROT_MAX = MOBILE ? 20000 : 60000, PULSE_FPS = 12; // charging pulse: 12 fps, pauses with the idle timer
+  const ROT_FPS = MOBILE ? 20 : 30, ROT_MAX = MOBILE ? 20000 : 60000, PULSE_FPS = 12; // charging pulse: 12 fps, pauses with the idle timer
   const poke = () => { pulseUntil = performance.now() + ROT_MAX + 6000; }; // idle auto-rotate is slow → low fps is visually the same, far less heat
   const lastPos = new THREE.Vector3(), lastQ = new THREE.Quaternion(); window.__renders = window.__renders || 0;
   function requestRender() { if (!raf && active && onScreen && !document.hidden) raf = requestAnimationFrame(frame); }
   function frame(t) {
     raf = 0;
     const busy = dragging || !!tween || performance.now() - endT < 1500;
-    const pulse = house.ev?.state === 'charging' && performance.now() < pulseUntil, anim = controls.autoRotate || pulse, fps = controls.autoRotate ? ROT_FPS : PULSE_FPS;
+    const fxOn = fx.animating || flow.active(), pulse = house.ev?.state === 'charging' && performance.now() < pulseUntil, anim = rot.on || fxOn || pulse, fps = rot.on || fxOn ? ROT_FPS : PULSE_FPS;
     if (!busy && anim && t - lastFrame < 1000 / fps - 2) { if (!thr) thr = setTimeout(() => { thr = 0; requestRender(); }, 1000 / fps - (t - lastFrame)); return; } // throttle without spinning rAF
     if (pulse) house.ev.tick(t);
     const dt = lastT ? Math.min(0.25, (t - lastT) / 1000) : 1 / 60; lastT = t; lastFrame = t;
-    if (controls.autoRotate) { if (!rotSince) rotSince = t; else if (t - rotSince > ROT_MAX) controls.autoRotate = false; } else rotSince = 0; // idle auto-rotate pauses → 0 fps
+    fx.tick(t, dt); flow.tick(dt); stepRot(dt);
     tween?.(t); controls.update(dt);
     const moved = cam.position.distanceToSquared(lastPos) > 1e-6 || cam.quaternion.angleTo(lastQ) > 5e-5;
     lastPos.copy(cam.position); lastQ.copy(cam.quaternion);
@@ -162,22 +189,29 @@ export async function createScene(el) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastT = 0; requestRender(); } });
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; if (onScreen) { lastT = 0; requestRender(); } }).observe(el);
   setInterval(() => { if (active && mode === '3d' && !document.hidden) updateSun(new Date()); }, 30000);
+  if (new URLSearchParams(location.search).get('rot') !== '0') startRot(); else cam.position.copy(homePos());
   updateSun(new Date()); requestRender();
 
   const fmt = x => (x == null ? '–' : Math.abs(x).toFixed(2));
   return {
     update(s) {
       const p = s.power_kw;
-      const st = s.ev?.status || evStatus(s.ev); // same status as the EV card
+      const st0 = s.ev?.status || evStatus(s.ev), st = st0 === 'discharging' ? 'plugged' : st0; // same status as the EV card (V2H discharge shows the cable, lines show the direction)
       if (house.ev?.setState && st !== house.ev.state) { house.ev.setState(st); poke(); renderer.shadowMap.needsUpdate = true; requestRender(); }
       lblEls.pv.querySelector('b').textContent = fmt(p.pv) + ' kW';
       lblEls.home.querySelector('b').textContent = fmt(p.home) + ' kW';
       lblEls.grid.querySelector('b').textContent = (p.grid > 0.05 ? '↓ ' : p.grid < -0.05 ? '↑ ' : '') + fmt(p.grid) + ' kW';
       lblEls.battery.querySelector('b').textContent = (p.battery > 0.05 ? '+' : p.battery < -0.05 ? '−' : '') + fmt(p.battery) + ' kW';
-      lblEls.ev.querySelector('b').textContent = fmt(p.ev) + ' kW';
-      lblEls.ev.classList.toggle('dim', !(p.ev > 0.05));
+      lblEls.ev.querySelector('b').textContent = (p.ev < -0.05 ? '− ' : '') + fmt(p.ev) + ' kW';
+      lblEls.ev.classList.toggle('dim', !(Math.abs(p.ev) > 0.05));
+      flow.set(p); requestRender();
     },
     setMode, get mode() { return mode; },
+    setWeather(w) { if (w.cond) WXR.cond = w.cond; if (w.tod) WXR.tod = w.tod; updateSun(new Date()); },
+    get az() { return +(azOf(cam.position) * 180 / Math.PI).toFixed(1); }, get frontAz() { return +(frontAz() * 180 / Math.PI).toFixed(1); },
+    get wx() { return { ...WXR, night: fx.state.night }; },
+    rot: { toggle() { rot.on ? stopRot() : startRot(); return rot.on; }, front: goFront, get on() { return rot.on; }, onChange(f) { rot.cb = f; f(rot.on); } },
+    flowDebug: () => Object.fromEntries(Object.entries(flow.edges).map(([k, e]) => [k, +e.kw.toFixed(2)])),
     setActive(a) { active = a; if (a) { lastT = 0; poke(); resize(); requestRender(); } },
     sunNow: () => sunPos(bkk(new Date()), bkk(new Date()).min),
   };
