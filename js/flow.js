@@ -46,7 +46,7 @@ const FRAG = /* glsl */`
     float body = pow(max(1.0 - p / tail, 0.0), 1.15);
     float head = 1.0 - smoothstep(0.0, mix(0.08, 0.18, uSoft), p);
     float comet = max(body, head);
-    float base = mix(0.22, 0.10, uSoft);
+    float base = mix(0.28, 0.08, uSoft);
     vec3 col = mix(uColor, vec3(1.0), mix(0.12, 0.0, uSoft) + comet * mix(0.65, 0.25, uSoft));
     float alpha = clamp(base + comet * mix(0.95, 0.8, uSoft), 0.0, 1.0) * uOpacity;
     gl_FragColor = vec4(col, alpha);
@@ -61,7 +61,7 @@ function flowMat(color, soft) {
       uDir: { value: 1 },
       uCount: { value: 4 },
       uSoft: { value: soft ? 1 : 0 },
-      uOpacity: { value: soft ? 0.55 : 1.0 },
+      uOpacity: { value: soft ? 0.32 : 1.0 },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -80,7 +80,7 @@ export function createFlow(scene) {
   const edges = {};
   for (const [k, e] of Object.entries(EDGES)) {
     const curve = new THREE.CatmullRomCurve3(e.pts, false, 'catmullrom', 0.35), len = curve.getLength();
-    const underMat = new THREE.MeshBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.28, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
+    const underMat = new THREE.MeshBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
     const under = new THREE.Mesh(new THREE.BufferGeometry(), underMat);
     const glow = new THREE.Mesh(new THREE.BufferGeometry(), flowMat(e.col, true));
     const core = new THREE.Mesh(new THREE.BufferGeometry(), flowMat(e.col, false));
@@ -96,14 +96,14 @@ export function createFlow(scene) {
   const node = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, depthTest: false, transparent: true, opacity: 0.95, toneMapped: false }));
   node.position.copy(N.inv); node.renderOrder = 52; group.add(node);
 
-  const radOf = kw => 0.042 + 0.028 * Math.min(Math.sqrt(kw), 3.2);
+  const radOf = kw => 0.022 + 0.008 * Math.min(Math.sqrt(kw), 3.2); // thin neon; kW only nudges thickness
   const speedOf = kw => 1.5 + 1.15 * Math.min(kw, 10); // metres / second along the path
 
   function build(e, rad) {
     e.under.geometry.dispose(); e.glow.geometry.dispose(); e.core.geometry.dispose();
-    e.under.geometry = new THREE.TubeGeometry(e.curve, TUBULAR, rad * 1.25, RADIAL, false);
-    e.glow.geometry  = new THREE.TubeGeometry(e.curve, TUBULAR, rad * 2.8, RADIAL, false);
-    e.core.geometry  = new THREE.TubeGeometry(e.curve, TUBULAR, rad * 0.52, RADIAL, false);
+    e.under.geometry = new THREE.TubeGeometry(e.curve, TUBULAR, rad * 1.18, RADIAL, false);
+    e.glow.geometry  = new THREE.TubeGeometry(e.curve, TUBULAR, rad * 1.75, RADIAL, false);
+    e.core.geometry  = new THREE.TubeGeometry(e.curve, TUBULAR, rad * 0.48, RADIAL, false);
   }
 
   function set(p) {

@@ -1,6 +1,6 @@
 // Data adapter: the UI only talks to this module.
 // SimAdapter = demo data. ApiAdapter = the Home Hub on the LAN (/api/live …).
-import * as Sim from './sim.js?v=20261203b';
+import * as Sim from './sim.js?v=20261203c';
 
 class SimAdapter {
   constructor() { this.demo = true; this.name = 'ตัวจำลอง (ข้อมูลตัวอย่าง)'; }

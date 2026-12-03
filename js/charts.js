@@ -99,19 +99,20 @@ export function sankey(el, F, E) {
   for (const [a, b, v] of outSorted) { outOff[a + b] = byId[a].off; byId[a].off += v * sc; }
   const inSorted = [...links].sort((p, q) => ri(p[1]) - ri(q[1]) || li(p[0]) - li(q[0]));
   for (const [a, b, v] of inSorted) { inOff[a + b] = byId[b].off; byId[b].off += v * sc; }
-  defs += `<filter id="skGlow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  defs += `<filter id="skGlow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="1.05" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   links.forEach(([a, b, v], i) => {
     const s = byId[a], t = byId[b], h = v * sc, y0 = s.y + outOff[a + b] + h / 2, y1 = t.y + inOff[a + b] + h / 2;
     const x0 = s.x + nw, x1 = t.x, cx = (x0 + x1) / 2;
-    const sw = Math.max(h, 2.5), dur = (2.6 - Math.min(v / total, 1) * 1.2).toFixed(2);
-    const dash = Math.max(14, Math.min(28, sw * 1.6)), gap = Math.max(22, sw * 2.4);
+    const band = Math.max(h, 2), sw = 2.1 + Math.min(v / total, 1) * 1.1, dur = (2.6 - Math.min(v / total, 1) * 1.2).toFixed(2);
+    const dash = 18, gap = 26;
     const d = `M${x0} ${y0} C${cx} ${y0} ${cx} ${y1} ${x1} ${y1}`;
     defs += `<linearGradient id="lg${i}" gradientUnits="userSpaceOnUse" x1="${x0}" y1="0" x2="${x1}" y2="0"><stop offset="0" stop-color="${s.color}"/><stop offset="1" stop-color="${t.color}"/></linearGradient>`;
-    body += `<path d="${d}" class="sk-under" stroke="${s.color}" stroke-width="${sw + 3}" fill="none" stroke-linecap="round"/>`;
-    body += `<path d="${d}" class="sk-glow" stroke="url(#lg${i})" stroke-width="${sw + 6}" fill="none" stroke-linecap="round"/>`;
+    body += `<path d="${d}" class="sk-band" stroke="url(#lg${i})" stroke-width="${band}" fill="none" stroke-linecap="butt"/>`;
+    body += `<path d="${d}" class="sk-under" stroke="${s.color}" stroke-width="${sw + 1.6}" fill="none" stroke-linecap="round"/>`;
+    body += `<path d="${d}" class="sk-glow" stroke="url(#lg${i})" stroke-width="${sw + 2.8}" fill="none" stroke-linecap="round"/>`;
     body += `<path d="${d}" class="sk-base" stroke="url(#lg${i})" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
-    body += `<path d="${d}" class="sk-run" stroke="url(#lg${i})" stroke-width="${Math.max(sw * 0.55, 2.5)}" fill="none" stroke-linecap="round" stroke-dasharray="${dash} ${gap}" style="animation-duration:${dur}s" filter="url(#skGlow)"/>`;
-    body += `<path d="${d}" class="sk-run-core" stroke="#fff" stroke-width="${Math.max(sw * 0.22, 1.4)}" fill="none" stroke-linecap="round" stroke-dasharray="${dash * 0.45} ${gap + dash * 0.55}" style="animation-duration:${dur}s"/>`;
+    body += `<path d="${d}" class="sk-run" stroke="url(#lg${i})" stroke-width="${Math.max(sw * 0.7, 1.6)}" fill="none" stroke-linecap="round" stroke-dasharray="${dash} ${gap}" style="animation-duration:${dur}s" filter="url(#skGlow)"/>`;
+    body += `<path d="${d}" class="sk-run-core" stroke="#fff" stroke-width="${Math.max(sw * 0.35, 1.1)}" fill="none" stroke-linecap="round" stroke-dasharray="${dash * 0.4} ${gap + dash * 0.6}" style="animation-duration:${dur}s"/>`;
     if (h > 15) { const t = 0.7, bx = (1 - t) ** 3 * x0 + 3 * (1 - t) ** 2 * t * cx + 3 * (1 - t) * t * t * cx + t ** 3 * x1;
       lbl += `<text x="${bx}" y="${bez(t, y0, y1) + 4}" class="sk-link" text-anchor="middle">${f1(v)} kWh · ${Math.round(v / s.v * 100)}%</text>`; }
   });

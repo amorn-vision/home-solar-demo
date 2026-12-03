@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203b';
-import { evStatus } from './ev.js?v=20261203b';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203b';
-import { createWeatherFx } from './wxfx.js?v=20261203b';
-import { createFlow } from './flow.js?v=20261203b';
+import { buildHouse } from './model.js?v=20261203c';
+import { evStatus } from './ev.js?v=20261203c';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203c';
+import { createWeatherFx } from './wxfx.js?v=20261203c';
+import { createFlow } from './flow.js?v=20261203c';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;

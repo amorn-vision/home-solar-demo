@@ -185,11 +185,13 @@ html[data-brand=banana] .brand-slot{padding-right:4px}
 
 /* 2D energy-flow (sankey): racing neon strokes, no moving dots */
 @keyframes he-flow-run { to { stroke-dashoffset: -160; } }
-.sk-under{opacity:.28;stroke-linecap:round}
-.sk-glow{opacity:.32;stroke-linecap:round}
-.sk-base{opacity:.55;stroke-linecap:round}
+.sk-band{opacity:.12;stroke-linecap:butt}
+.sk-under{opacity:.3;stroke-linecap:round}
+.sk-glow{opacity:.28;stroke-linecap:round}
+.sk-base{opacity:.8;stroke-linecap:round}
 .sk-run,.sk-run-core{animation:he-flow-run 1.8s linear infinite;opacity:.95}
 .sk-run-core{opacity:.85}
-html[data-theme=dark] .sk-base,html[data-theme=tech] .sk-base,html[data-theme=aurora] .sk-base{opacity:.4}
-html[data-theme=dark] .sk-glow,html[data-theme=tech] .sk-glow,html[data-theme=aurora] .sk-glow{opacity:.5}
+html[data-theme=dark] .sk-band,html[data-theme=tech] .sk-band,html[data-theme=aurora] .sk-band{opacity:.16}
+html[data-theme=dark] .sk-base,html[data-theme=tech] .sk-base,html[data-theme=aurora] .sk-base{opacity:.85}
+html[data-theme=dark] .sk-glow,html[data-theme=tech] .sk-glow,html[data-theme=aurora] .sk-glow{opacity:.4}
 html[data-theme=banana] .sk-under{opacity:.35}html[data-theme=light] .sk-under{opacity:.3}
