@@ -25,6 +25,9 @@ main{padding:0 16px}
 .hero-loading{position:absolute;inset:0;display:grid;place-items:center;color:#55705e;font-size:14px}
 .scene-lbl{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.9);color:#1d2a22;border-radius:999px;padding:3px 9px 3px 7px;font-size:11px;box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap;transition:opacity .3s}
 .scene-lbl i{width:8px;height:8px;border-radius:50%}.scene-lbl .n{font-weight:600;letter-spacing:.4px;font-size:10px;color:#4b5a51}.scene-lbl b{font-weight:700;font-variant-numeric:tabular-nums}
+.scene-lbl.bat{align-items:flex-start;padding-top:4px;padding-bottom:4px}
+.scene-lbl .col{display:flex;flex-direction:column;line-height:1.15}
+.scene-lbl .st{font-style:normal;font-size:8.5px;font-weight:600;letter-spacing:.2px;opacity:.8;margin-top:1px}
 .scene-lbl.dim{opacity:.55}
 .big{text-align:center;margin:18px 0 12px}
 .big-n{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1.05;font-variant-numeric:tabular-nums}.big-n small{font-size:16px;font-weight:500;color:var(--mut);margin-left:6px;letter-spacing:0}

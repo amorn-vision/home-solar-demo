@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203e';
-import { evStatus } from './ev.js?v=20261203e';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203e';
-import { createWeatherFx } from './wxfx.js?v=20261203e';
-import { createFlow } from './flow.js?v=20261203e';
+import { buildHouse } from './model.js?v=20261203f';
+import { evStatus } from './ev.js?v=20261203f';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203f';
+import { createWeatherFx } from './wxfx.js?v=20261203f';
+import { createFlow } from './flow.js?v=20261203f';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -61,7 +61,8 @@ export async function createScene(el) {
   }
 
   const house = buildHouse(data); if (house.cars) house.cars.visible = true; scene.add(house.root); // parked EVs: BYD M6 (left), ATTO 3 (right)
-  const fx = createWeatherFx({ scene, renderer, hemi, sunLight, center: C, groundMats: [ground.material, hillMat, treeMat], house });
+  const camHold = { current: null };
+  const fx = createWeatherFx({ scene, renderer, hemi, sunLight, center: C, groundMats: [ground.material, hillMat, treeMat], house, getCamera: () => camHold.current });
   const flow = createFlow(scene, house);
   const WXR = { cond: 'sunny', tod: 'auto' }; // requested weather + time-of-day (auto = real sun position)
 
@@ -119,8 +120,10 @@ export async function createScene(el) {
   ];
   const lblEls = {}, lblMarks = {}, leaderMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
   for (const [k, name, col, pos, anchor] of L) {
-    const d = document.createElement('div'); d.className = 'scene-lbl';
-    d.innerHTML = `<i style="background:${col}"></i><span class="n">${name}</span><b>–</b>`;
+    const d = document.createElement('div'); d.className = 'scene-lbl' + (k === 'battery' ? ' bat' : '');
+    d.innerHTML = k === 'battery'
+      ? `<i style="background:${col}"></i><span class="col"><span class="n">${name}</span><b>–</b><em class="st">Idle</em></span>`
+      : `<i style="background:${col}"></i><span class="n">${name}</span><b>–</b>`;
     const o = new CSS2DObject(d); o.position.fromArray(pos); scene.add(o); lblEls[k] = d;
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...anchor), new THREE.Vector3(...pos)]), leaderMat);
     scene.add(line);
@@ -130,6 +133,7 @@ export async function createScene(el) {
 
   // camera / controls
   const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
+  camHold.current = cam;
   const controls = new OrbitControls(cam, renderer.domElement);
   controls.enableDamping = true; controls.target.copy(C); controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 2.2; controls.maxDistance = 80;
   controls.autoRotate = false; controls.enablePan = false; // rotation is driven by our own spin-then-settle-at-front logic below
@@ -141,6 +145,7 @@ export async function createScene(el) {
   function homePos() { const a = el.clientWidth / Math.max(el.clientHeight, 1), dist = 54 / Math.min(1.2, Math.max(0.7, a * 0.8)); return C.clone().add(new THREE.Vector3(0.35, 0.36, 0.86).normalize().multiplyScalar(dist)); }
   function topPos() { const a = el.clientWidth / Math.max(el.clientHeight, 1); return new THREE.Vector3(C.x, 30 + 26 / Math.min(a, 1.4), C.z + 0.01); }
   cam.position.copy(homePos());
+  fx.tick(0, 0); // park clouds behind the camera now that it exists
   // ---- rotation: spin one turn, then ease to the front-of-house 3/4 angle (street side) and stop. No model rebuild: only the camera moves.
   const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), rot = { on: false, spun: 0, settle: false, cb: null };
   const azOf = v => Math.atan2(v.x - C.x, v.z - C.z), frontAz = () => azOf(homePos());
@@ -198,13 +203,16 @@ export async function createScene(el) {
   return {
     update(s) {
       const p = s.power_kw;
-      const st0 = s.ev?.status || evStatus(s.ev), st = st0 === 'discharging' ? 'plugged' : st0; // same status as the EV card (V2H discharge shows the cable, lines show the direction)
+      const evOn = Math.abs(p.ev) >= 0.05;
+      const st0 = s.ev?.status || evStatus(s.ev);
+      const st = evOn ? (st0 === 'discharging' ? 'plugged' : st0) : 'off'; // idle: hide session cable + glow; V2H still shows the cable while discharging
       if (house.ev?.setState && st !== house.ev.state) { house.ev.setState(st); poke(); renderer.shadowMap.needsUpdate = true; requestRender(); }
       lblEls.pv.querySelector('b').textContent = fmt(p.pv) + ' kW';
       lblEls.home.querySelector('b').textContent = fmt(p.home) + ' kW';
       lblEls.grid.querySelector('b').textContent = (p.grid > 0.05 ? '↓ ' : p.grid < -0.05 ? '↑ ' : '') + fmt(p.grid) + ' kW';
       lblEls.battery.querySelector('b').textContent = (p.battery > 0.05 ? '+' : p.battery < -0.05 ? '−' : '') + fmt(p.battery) + ' kW';
-      const evOn = Math.abs(p.ev) >= 0.05;
+      const batSt = lblEls.battery.querySelector('.st');
+      if (batSt) batSt.textContent = p.battery > 0.05 ? 'Charging' : p.battery < -0.05 ? 'Discharging' : 'Idle';
       lblEls.ev.querySelector('b').textContent = (p.ev < -0.05 ? '− ' : '') + fmt(p.ev) + ' kW';
       lblEls.ev.classList.toggle('dim', !evOn);
       const evMk = lblMarks.ev;

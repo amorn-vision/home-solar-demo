@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 
 const PRE = {
-  sunny:  { top: '#5aa9ec', mid: '#b4dcf6', bot: '#e3efe6', fog: 0xcfe3ee, hemi: 1.3, sun: 1.0, ground: 1.0, cloud: 6,  cc: 0xffffff, ca: 0.92, rain: 0 },
-  cloudy: { top: '#8d9fac', mid: '#bcc8cf', bot: '#cdd6d3', fog: 0xbdc7cc, hemi: 1.25, sun: 0.3, ground: 0.9, cloud: 20, cc: 0xdfe5e8, ca: 0.9, rain: 0 },
-  rain:   { top: '#5d6a76', mid: '#808c96', bot: '#98a2a5', fog: 0x8c979e, hemi: 1.0, sun: 0.1, ground: 0.72, cloud: 24, cc: 0x9aa4ad, ca: 0.95, rain: 1 },
+  sunny:  { top: '#5aa9ec', mid: '#b4dcf6', bot: '#e3efe6', fog: 0xcfe3ee, hemi: 1.3, sun: 1.0, ground: 1.0, cloud: 5,  cc: 0xffffff, ca: 0.92, rain: 0 },
+  cloudy: { top: '#8d9fac', mid: '#bcc8cf', bot: '#cdd6d3', fog: 0xbdc7cc, hemi: 1.25, sun: 0.3, ground: 0.9, cloud: 14, cc: 0xdfe5e8, ca: 0.9, rain: 0 },
+  rain:   { top: '#5d6a76', mid: '#808c96', bot: '#98a2a5', fog: 0x8c979e, hemi: 1.0, sun: 0.1, ground: 0.72, cloud: 16, cc: 0x9aa4ad, ca: 0.95, rain: 1 },
 };
 const NIGHT = {
-  sunny:  { top: '#040916', mid: '#0b1938', bot: '#1b2a4a', fog: 0x0a1330, hemi: 0.6, sun: 1, ground: 0.36, cloud: 3,  cc: 0x3a4a6d, ca: 0.55, rain: 0, stars: 1 },
-  cloudy: { top: '#0a101c', mid: '#18202f', bot: '#25303f', fog: 0x131b2a, hemi: 0.55, sun: 1, ground: 0.33, cloud: 18, cc: 0x4a566a, ca: 0.8, rain: 0, stars: 0 },
-  rain:   { top: '#070b13', mid: '#111823', bot: '#1c2531', fog: 0x0f1620, hemi: 0.5, sun: 1, ground: 0.28, cloud: 22, cc: 0x3a4454, ca: 0.9, rain: 1, stars: 0 },
+  sunny:  { top: '#040916', mid: '#0b1938', bot: '#1b2a4a', fog: 0x0a1330, hemi: 0.6, sun: 1, ground: 0.36, cloud: 2,  cc: 0x3a4a6d, ca: 0.55, rain: 0, stars: 1 },
+  cloudy: { top: '#0a101c', mid: '#18202f', bot: '#25303f', fog: 0x131b2a, hemi: 0.55, sun: 1, ground: 0.33, cloud: 11, cc: 0x4a566a, ca: 0.8, rain: 0, stars: 0 },
+  rain:   { top: '#070b13', mid: '#111823', bot: '#1c2531', fog: 0x0f1620, hemi: 0.5, sun: 1, ground: 0.28, cloud: 13, cc: 0x3a4454, ca: 0.9, rain: 1, stars: 0 },
 };
 
 function cloudTex() {
@@ -25,19 +25,42 @@ function glowTex(col) {
   g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
 }
 
-export function createWeatherFx({ scene, renderer, hemi, sunLight, center, groundMats, house }) {
+export function createWeatherFx({ scene, renderer, hemi, sunLight, center, groundMats, house, getCamera }) {
   const st = { cond: 'sunny', night: false };
   // ---- sky
   const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyG = skyC.getContext('2d');
   const skyTex = new THREE.CanvasTexture(skyC); skyTex.colorSpace = THREE.SRGBColorSpace; scene.background = skyTex;
-  // ---- clouds (sprites that drift)
+  // ---- clouds: high + far, and always kept on the far side of the house so they never sit between the camera and the house (the old close, huge sprites looked like fog)
   const ct = cloudTex(), clouds = [];
   const cg = new THREE.Group(); scene.add(cg);
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: 0.9 });
-    const s = new THREE.Sprite(m); const a = (i / 26) * Math.PI * 2 + (i % 5) * 0.3, d = 30 + (i * 17 % 55);
-    s.userData = { a, d, y: 24 + (i * 7 % 14), sp: 0.004 + (i % 5) * 0.0016, sc: 22 + (i * 13 % 18) };
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, depthTest: true, fog: false, opacity: 0.72 });
+    const s = new THREE.Sprite(m);
+    s.userData = { a: (i / 18) * Math.PI * 2 + (i % 5) * 0.25, d: 64 + (i * 11 % 22), y: 38 + (i * 5 % 12), sp: 0.003 + (i % 5) * 0.0012, sc: 10 + (i * 7 % 8) };
     cg.add(s); clouds.push(s);
+  }
+  function placeClouds(dt) {
+    const cam = typeof getCamera === 'function' ? getCamera() : null;
+    let camAng = 0, high = false;
+    if (cam) {
+      const dx = cam.position.x - center.x, dz = cam.position.z - center.z;
+      camAng = Math.atan2(dz, dx);
+      const elev = Math.atan2(cam.position.y - center.y, Math.max(Math.hypot(dx, dz), 0.01));
+      high = elev > 0.7;
+    }
+    for (const s of clouds) {
+      if (!s.visible) continue;
+      const u = s.userData;
+      if (dt) u.a += u.sp * dt * (st.cond === 'rain' ? 1.6 : 1);
+      let ang = u.a;
+      if (cam) {
+        let diff = ang - camAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) < Math.PI * 0.58) ang = camAng + Math.PI - Math.sign(diff || 1) * Math.min(Math.abs(diff), 1.15);
+      }
+      s.position.set(center.x + Math.cos(ang) * (high ? u.d + 18 : u.d), high ? u.y + 8 : u.y, center.z + Math.sin(ang) * (high ? u.d + 18 : u.d));
+    }
   }
   // ---- rain
   const RN = 1800, box = { x: 60, y: 34, z: 60 };
@@ -76,7 +99,8 @@ export function createWeatherFx({ scene, renderer, hemi, sunLight, center, groun
     const p = (night ? NIGHT : PRE)[cond];
     drawSky(p); if (scene.fog) scene.fog = null;
     groundMats.forEach((m, i) => { m.color.copy(baseCol[i]).multiplyScalar(p.ground); m.roughness = cond === 'rain' ? 0.55 : 1; });
-    clouds.forEach((s, i) => { const on = i < p.cloud; s.visible = on; s.material.color.setHex(p.cc); s.material.opacity = p.ca * (cond === 'sunny' ? 0.85 : 1); const k = cond === 'sunny' ? 0.8 : 1.15; s.scale.set(s.userData.sc * k * 1.6, s.userData.sc * k * 0.9, 1); });
+    clouds.forEach((s, i) => { const on = i < p.cloud; s.visible = on; s.material.color.setHex(p.cc); s.material.opacity = p.ca * (cond === 'sunny' ? 0.7 : 0.68); const k = cond === 'sunny' ? 0.75 : 0.95; s.scale.set(s.userData.sc * k * 1.35, s.userData.sc * k * 0.75, 1); });
+    placeClouds(0);
     rain.visible = !!p.rain; rmat.color.setHex(night ? 0x8fa6cf : 0xcfe0ff); rmat.opacity = night ? 0.5 : 0.6;
     stars.visible = !!p.stars; moon.visible = false; // moon is a CSS overlay on the hero (the 3D camera never looks at that part of the sky) mglow.material.opacity = cond === 'cloudy' ? 0.35 : 0.9;
     for (const [pl, i] of lights) pl.intensity = night ? i : 0;
@@ -91,7 +115,7 @@ export function createWeatherFx({ scene, renderer, hemi, sunLight, center, groun
     else { hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x3e5a44); sunLight.intensity *= p.sun; }
   }
   function tick(t, dt) {
-    for (const s of clouds) { if (!s.visible) continue; const u = s.userData; u.a += u.sp * dt * (st.cond === 'rain' ? 1.8 : 1); s.position.set(center.x + Math.cos(u.a) * u.d, u.y, center.z + Math.sin(u.a) * u.d); }
+    placeClouds(dt);
     if (rain.visible) {
       const a = rgeo.attributes.position.array, wind = st.cond === 'rain' ? 0.8 : 0;
       for (let i = 0; i < RN; i++) { const j = i * 6; let y = a[j + 1] - rv[i] * dt; if (y < 0) y += box.y; a[j + 1] = y; a[j + 4] = y + 0.9; a[j] -= wind * dt; a[j + 3] = a[j] - 0.05; }

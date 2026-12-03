@@ -1,7 +1,7 @@
-import { createAdapter, Sim } from './data.js?v=20261203e';
-import { applyEv } from './ev.js?v=20261203e';
-import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261203e';
-import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261203e';
+import { createAdapter, Sim } from './data.js?v=20261203f';
+import { applyEv } from './ev.js?v=20261203f';
+import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261203f';
+import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261203f';
 
 const $ = s => document.querySelector(s);
 const ds = await createAdapter();
@@ -10,6 +10,7 @@ const SCN = createScenarios(() => poll(), h => WX.setHint(h));
 if (ds.demo) { $('#scnRow').hidden = false; $('#scnChips').innerHTML = SCN.html; document.querySelector('[data-scn="' + (new URLSearchParams(location.search).get('scn') || localStorage.getItem('he.scn') || 'cycle') + '"]')?.classList.add('on'); }
 const S = { tab: 'home', range: 'today', view: 'chart', snap: null, scene: null, refresh: +(localStorage.getItem('he.refresh') || 5), timer: null };
 const kw = x => f2(Math.abs(x ?? 0));
+const batLine = x => x > 0.05 ? 'Charging' : x < -0.05 ? 'Discharging' : 'Idle';
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); };
 
 // ---------- theme + brand (js/hubui.js) ----------
@@ -46,7 +47,7 @@ function renderHome(s) {
   $('#cells').innerHTML =
     cell('Solar', COLORS.pv, kw(p.pv), 'kW', `${f1(t.pv)} kWh`) +
     cell('อาคาร', COLORS.home, kw(p.home), 'kW', `${f1(t.home)} kWh`) +
-    cell('แบต', COLORS.battery, (p.battery < -0.05 ? '−' : '') + kw(p.battery), 'kW', `${Math.round(s.battery.soc_pct)}%`) +
+    cell('แบต', COLORS.battery, (p.battery < -0.05 ? '−' : '') + kw(p.battery), 'kW', `${batLine(p.battery)} · ${Math.round(s.battery.soc_pct)}%`) +
     cell('กริด', COLORS.grid, (p.grid < -0.05 ? '−' : '') + kw(p.grid), 'kW', `ซื้อ ${f1(t.grid_import)}`);
   const ev = s.ev;
   renderEvCard(s);
@@ -63,9 +64,10 @@ function renderHome(s) {
 // EV DC charger card (status, power, session energy/duration, car SOC)
 const dur = sec => { sec = Math.max(0, Math.round(sec || 0)); return `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')} ชม.`; };
 function renderEvCard(s) {
-  const e = s.ev, on = Math.abs(e.power_kw) > 0.05, soc = e.vehicle_soc_pct, sec = e.session_s ?? (e.session_min || 0) * 60;
-  $('#evCard').innerHTML = `<div class="ev-top"><div class="ev-ic">🚗</div><div class="ev-t"><b>ที่ชาร์จรถ EV DC</b><span class="ev-pill ${on ? 'on' : ''}">${e.state_th || '–'}</span></div>
-    <div class="ev-kw">${kw(e.power_kw)}<small>kW</small></div><div class="chev" style="color:var(--mut);font-size:22px">›</div></div>
+  const e = s.ev, on = Math.abs(e.power_kw) >= 0.05, soc = e.vehicle_soc_pct, sec = e.session_s ?? (e.session_min || 0) * 60;
+  const pill = on ? (e.state_th || '–') : 'ว่าง';
+  $('#evCard').innerHTML = `<div class="ev-top"><div class="ev-ic">🚗</div><div class="ev-t"><b>ที่ชาร์จรถ EV DC</b><span class="ev-pill ${on ? 'on' : ''}">${pill}</span></div>
+    <div class="ev-kw">${on ? kw(e.power_kw) : '0.00'}<small>kW</small></div><div class="chev" style="color:var(--mut);font-size:22px">›</div></div>
     <div class="ev-grid"><div><i>รอบชาร์จนี้</i><b>${f1(e.session_kwh)}</b> <small>kWh</small></div><div><i>ระยะเวลา</i><b>${dur(sec)}</b></div>
     <div><i>แบตรถ</i><b>${soc != null ? Math.round(soc) + '%' : '–'}</b>${soc != null ? `<div class="ev-bar"><i style="width:${Math.max(0, Math.min(100, soc))}%"></i></div>` : ''}</div></div>`;
 }
@@ -128,8 +130,8 @@ function devices(s) {
   const b = s.battery, p = s.power_kw;
   return [
     { id: 'inverter', ic: '☀️', name: 'SigenStor EC 20.0 TP', type: `อินเวอร์เตอร์ 20 kW · แผง ${Sim.CFG.panels} แผง ${f2(Sim.CFG.pv_kwp)} kWp`, right: kw(s.inverter.pv_kw) + ' kW', sub: s.plant.running_state_th },
-    { id: 'battery', ic: '🔋', name: 'SigenStor BAT 10.0 × 2', type: 'แบตเตอรี่ 20 kWh', right: Math.round(b.soc_pct) + '%', sub: (p.battery > 0.05 ? 'ชาร์จ ' : p.battery < -0.05 ? 'จ่าย ' : 'พัก ') + kw(p.battery) + ' kW' },
-    { id: 'ev', ic: '🚗', name: 'SigenStor EVDC 25', type: 'ที่ชาร์จรถ DC 25 kW', right: kw(p.ev) + ' kW', sub: s.ev.state_th },
+    { id: 'battery', ic: '🔋', name: 'SigenStor BAT 10.0 × 2', type: 'แบตเตอรี่ 20 kWh', right: Math.round(b.soc_pct) + '%', sub: batLine(p.battery) + ' · ' + (p.battery > 0.05 ? 'ชาร์จ ' : p.battery < -0.05 ? 'จ่ายไฟ ' : 'พัก ') + kw(p.battery) + ' kW' },
+    { id: 'ev', ic: '🚗', name: 'SigenStor EVDC 25', type: 'ที่ชาร์จรถ DC 25 kW', right: kw(Math.abs(p.ev) >= 0.05 ? p.ev : 0) + ' kW', sub: Math.abs(p.ev) >= 0.05 ? s.ev.state_th : 'ว่าง' },
     { id: 'gateway', ic: '🔌', name: 'Sigen Gateway Home TP 30K', type: 'เกตเวย์ / มิเตอร์กริด 3 เฟส', right: kw(p.grid) + ' kW', sub: p.grid > 0.05 ? 'ซื้อไฟ' : p.grid < -0.05 ? 'ขายไฟ' : 'สมดุล' },
   ];
 }
@@ -151,13 +153,13 @@ async function renderDevice(s) {
   } else if (id === 'battery') {
     const b = s.battery, C = 2 * Math.PI * 52;
     html += `<svg class="ring" width="150" height="150" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="11"/><circle cx="60" cy="60" r="52" fill="none" stroke="${COLORS.battery}" stroke-width="11" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - b.soc_pct / 100)}"/><text x="60" y="64" text-anchor="middle" style="font-size:26px;font-weight:700;fill:var(--ink)">${Math.round(b.soc_pct)}%</text><text x="60" y="82" text-anchor="middle" style="font-size:10px;fill:var(--mut)">${f1(b.soc_pct / 100 * (b.capacity_kwh || 20))} / ${f1(b.capacity_kwh || 20)} kWh</text></svg>
-      <span class="state-pill ${b.state === 'idle' ? 'idle' : ''}">${{ charging: 'กำลังชาร์จ', discharging: 'กำลังจ่ายไฟ', idle: 'พัก' }[b.state]} ${kw(s.power_kw.battery)} kW</span></div></div>
+      <span class="state-pill ${s.power_kw.battery > 0.05 || s.power_kw.battery < -0.05 ? '' : 'idle'}">${batLine(s.power_kw.battery)} · ${{ Charging: 'กำลังชาร์จ', Discharging: 'กำลังจ่ายไฟ', Idle: 'พัก' }[batLine(s.power_kw.battery)]} ${kw(s.power_kw.battery)} kW</span></div></div>
       <div class="card"><div class="card-h"><b>SOC วันนี้</b><span class="muted">%</span></div><div id="devChart"></div></div>
       <div class="card"><table class="tbl">${row('ชาร์จวันนี้', f1(s.today_kwh.battery_charge) + ' kWh')}${row('จ่ายวันนี้', f1(s.today_kwh.battery_discharge) + ' kWh')}${b.avail_discharge_kwh != null ? row('จ่ายได้อีก', f1(b.avail_discharge_kwh) + ' kWh') : ''}${row('สุขภาพ (SOH)', f1(b.soh_pct) + '%')}${row('อุณหภูมิเซลล์', f1(b.temp_c) + ' °C')}
       ${b.modules.map(m => row(m.name, `${Math.round(m.soc)}% · ${f2(Math.abs(m.kw))} kW`)).join('')}</table></div>`;
   } else if (id === 'ev') {
     const e = s.ev;
-    html += `<div class="n">${kw(e.power_kw)}<small>kW</small></div><span class="state-pill ${e.power_kw > 0.05 ? '' : 'idle'}">${e.state_th}</span></div></div>
+    html += `<div class="n">${Math.abs(e.power_kw) >= 0.05 ? kw(e.power_kw) : '0.00'}<small>kW</small></div><span class="state-pill ${Math.abs(e.power_kw) >= 0.05 ? '' : 'idle'}">${Math.abs(e.power_kw) >= 0.05 ? (e.state_th || '–') : 'ว่าง'}</span></div></div>
       <div class="card"><div class="card-h"><b>การชาร์จวันนี้</b><span class="muted">kW</span></div><div id="devChart"></div></div>
       <div class="card"><table class="tbl">${row('สถานะ', e.state_th || '–')}${row('แบตรถ', e.vehicle_soc_pct != null ? Math.round(e.vehicle_soc_pct) + '%' : '–')}${row('รอบชาร์จนี้', f1(e.session_kwh) + ' kWh · ' + dur(e.session_s ?? e.session_min * 60))}${e.vehicle_voltage_v != null ? row('แรงดัน / กระแส', `${f1(e.vehicle_voltage_v)} V · ${f1(e.current_a)} A`) : ''}${row('ชาร์จวันนี้', f1(s.today_kwh.ev) + ' kWh')}${row('ชาร์จรวม', Math.round(s.total_kwh.ev).toLocaleString('th-TH') + ' kWh')}${row('กำลังสูงสุด', (e.rated_kw ? f1(e.rated_kw) : '25') + ' kW DC')}</table></div>`;
   } else {
@@ -208,7 +210,7 @@ $('#viewBtn').onclick = () => { if (!S.scene) return; const m = S.scene.mode ===
 
 await poll(); route(); loop(); loadWeather();
 try {
-  const { createScene } = await import('./scene.js?v=20261203e');
+  const { createScene } = await import('./scene.js?v=20261203f');
   S.scene = await createScene($('#hero'));
   $('#heroLoading').remove(); S.scene.setActive(S.tab === 'home'); if (S.snap) S.scene.update(S.snap);
   const rb = $('#rotBtn'); S.scene.rot.onChange(on => { rb.textContent = on ? '⏸' : '▶'; rb.title = on ? 'หยุดหมุน' : 'หมุนบ้าน (จบที่หน้าบ้าน)'; });

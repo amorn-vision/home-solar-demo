@@ -193,7 +193,7 @@ export function createFlow(scene, house) {
     for (const [k, e] of Object.entries(edges)) {
       const v = vals[k] ?? 0; e.kw = v; const a = Math.abs(v), on = a >= MIN_KW;
       e.under.visible = e.glow.visible = e.core.visible = e.lbl.visible = on;
-      if (!on) continue;
+      if (!on) { e.d.textContent = ''; e.d.dataset.tag = ''; continue; }
       e.rad = radOf(a);
       const b = Math.round(e.rad * 50);
       if (b !== e.bucket) { e.bucket = b; build(e, e.rad); }
@@ -204,7 +204,7 @@ export function createFlow(scene, house) {
       e.glow.material.uniforms.uCount.value = Math.max(2, e.count - 1);
       e.d.dataset.dir = dir > 0 ? 'fwd' : 'rev';
     }
-    edges.battery.d.dataset.tag = p.battery > 0 ? 'ชาร์จ' : 'จ่าย';
+    edges.battery.d.dataset.tag = p.battery > 0 ? 'ชาร์จไฟ' : 'จ่ายไฟ';
     edges.grid.d.dataset.tag = p.grid > 0 ? 'ซื้อ' : 'ขาย';
     edges.ev.d.dataset.tag = ev >= 0 ? 'ชาร์จรถ' : 'EV→บ้าน';
     edges.pv.d.dataset.tag = ''; edges.home.d.dataset.tag = '';
