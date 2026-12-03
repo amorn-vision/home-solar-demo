@@ -4,12 +4,10 @@
 // Hub: PV → Inverter → Home / Battery / Grid / EV. Battery, grid and EV are bidirectional
 // (discharge, import/export, V2H). Soft glow is faked with a wider tube — no bloom pass.
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 
 export const MIN_KW = 0.05;
 const COL = { pv: 0xffb300, home: 0x3b8fe0, battery: 0x2fbf71, grid: 0xa08cff, ev: 0xff7a45 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const LBL_T = { pv: 0.35, home: 0.55, battery: 0.45, grid: 0.45, ev: 0.55 };
 const TUBULAR = 96, RADIAL = 6, FILLET = 0.07;
 
 const VERT = /* glsl */`
@@ -151,7 +149,7 @@ function layout(house) {
 
 export function createFlow(scene, house) {
   const group = new THREE.Group(); group.renderOrder = 50; scene.add(group);
-  const { inv, hub, routes } = layout(house);
+  const { hub, routes } = layout(house);
   const edges = {};
   for (const [k, e] of Object.entries(routes)) {
     const curve = orthoCurve(e.pts), len = Math.max(0.01, curve.getLength());
@@ -161,16 +159,9 @@ export function createFlow(scene, house) {
     const core = new THREE.Mesh(new THREE.BufferGeometry(), flowMat(e.col, false));
     for (const m of [under, glow, core]) { m.renderOrder = 50; m.frustumCulled = false; m.visible = false; }
     core.renderOrder = 51;
-    const d = document.createElement('div'); d.className = 'flow-lbl'; d.style.setProperty('--c', '#' + e.col.toString(16).padStart(6, '0'));
-    const lbl = new CSS2DObject(d);
-    try { lbl.position.copy(curve.getPointAt(LBL_T[k] ?? 0.5)).add(V(0, 0.35, 0)); }
-    catch { lbl.position.copy(hub).add(V(0, 0.4, 0)); }
-    lbl.visible = false;
-    group.add(under, glow, core, lbl);
-    edges[k] = { curve, len, under, glow, core, lbl, d, kw: 0, phase: Math.random(), rad: 0, bucket: -1, count: Math.max(2, Math.round(len / 5.2)) };
+    group.add(under, glow, core);
+    edges[k] = { curve, len, under, glow, core, kw: 0, phase: Math.random(), rad: 0, bucket: -1, count: Math.max(2, Math.round(len / 5.2)) };
   }
-  const invD = document.createElement('div'); invD.className = 'scene-lbl inv'; invD.innerHTML = '<i style="background:#7dd3fc"></i><span class="n">SigenStor</span>';
-  const invL = new CSS2DObject(invD); invL.position.copy(inv).add(V(0.15, 0.28, 0)); group.add(invL);
   const node = new THREE.Mesh(
     new THREE.SphereGeometry(0.07, 14, 10),
     new THREE.MeshBasicMaterial({ color: 0x7dd3fc, depthTest: false, transparent: true, opacity: 0.95, toneMapped: false }),
@@ -192,8 +183,8 @@ export function createFlow(scene, house) {
     const vals = { pv: p.pv, home: p.home, battery: p.battery, grid: p.grid, ev };
     for (const [k, e] of Object.entries(edges)) {
       const v = vals[k] ?? 0; e.kw = v; const a = Math.abs(v), on = a >= MIN_KW;
-      e.under.visible = e.glow.visible = e.core.visible = e.lbl.visible = on;
-      if (!on) { e.d.textContent = ''; e.d.dataset.tag = ''; continue; }
+      e.under.visible = e.glow.visible = e.core.visible = on;
+      if (!on) continue;
       e.rad = radOf(a);
       const b = Math.round(e.rad * 50);
       if (b !== e.bucket) { e.bucket = b; build(e, e.rad); }
@@ -202,13 +193,7 @@ export function createFlow(scene, house) {
       e.glow.material.uniforms.uDir.value = dir;
       e.core.material.uniforms.uCount.value = e.count;
       e.glow.material.uniforms.uCount.value = Math.max(2, e.count - 1);
-      e.d.dataset.dir = dir > 0 ? 'fwd' : 'rev';
     }
-    edges.battery.d.dataset.tag = p.battery > 0 ? 'ชาร์จไฟ' : 'จ่ายไฟ';
-    edges.grid.d.dataset.tag = p.grid > 0 ? 'ซื้อ' : 'ขาย';
-    edges.ev.d.dataset.tag = ev >= 0 ? 'ชาร์จรถ' : 'EV→บ้าน';
-    edges.pv.d.dataset.tag = ''; edges.home.d.dataset.tag = '';
-    for (const e of Object.values(edges)) if (e.lbl.visible) e.d.textContent = (e.d.dataset.tag ? e.d.dataset.tag + ' ' : '') + Math.abs(e.kw).toFixed(2) + ' kW';
   }
   function tick(dt) {
     for (const e of Object.values(edges)) {

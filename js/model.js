@@ -1,6 +1,6 @@
 // Procedural house model built from data/house.json
 import * as THREE from 'three';
-import { buildSigenStor } from './sigenstor.js?v=20261203f';
+import { buildSigenStor } from './sigenstor.js?v=20261203g';
 
 const KIND_COLOR = {
   room: 0xf3e6cf, hall: 0xe9e1d4, wet: 0xcfe3ef, balcony: 0xd9d4cc,

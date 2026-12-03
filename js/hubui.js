@@ -1,6 +1,6 @@
 // Pitch/demo UI layer: themes + brand slot, weather & time switcher (real weather via Open-Meteo),
 // demo energy scenarios (incl. EV → home), rotation buttons, fullscreen.
-import { LAT, LON } from './sim.js?v=20261203f';
+import { LAT, LON } from './sim.js?v=20261203g';
 const $ = s => document.querySelector(s);
 const Q = new URLSearchParams(location.search);
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
