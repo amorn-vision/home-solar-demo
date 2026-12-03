@@ -1,7 +1,7 @@
-import { createAdapter, Sim } from './data.js?v=20261203g';
-import { applyEv } from './ev.js?v=20261203g';
-import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261203g';
-import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261203g';
+import { createAdapter, Sim } from './data.js?v=20261203h';
+import { applyEv } from './ev.js?v=20261203h';
+import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261203h';
+import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261203h';
 
 const $ = s => document.querySelector(s);
 const ds = await createAdapter();
@@ -210,7 +210,7 @@ $('#viewBtn').onclick = () => { if (!S.scene) return; const m = S.scene.mode ===
 
 await poll(); route(); loop(); loadWeather();
 try {
-  const { createScene } = await import('./scene.js?v=20261203g');
+  const { createScene } = await import('./scene.js?v=20261203h');
   S.scene = await createScene($('#hero'));
   $('#heroLoading').remove(); S.scene.setActive(S.tab === 'home'); if (S.snap) S.scene.update(S.snap);
   const rb = $('#rotBtn'); S.scene.rot.onChange(on => { rb.textContent = on ? '⏸' : '▶'; rb.title = on ? 'หยุดหมุน' : 'หมุนบ้าน (จบที่หน้าบ้าน)'; });

@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏡</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=20261203g">
+<link rel="stylesheet" href="./style.css?v=20261203h">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body>
@@ -36,7 +36,12 @@
     <!-- HOME -->
     <section class="view" id="v-home">
       <div class="hero" id="hero"><div class="hero-chip" id="sunChip">☀ --</div><div class="hero-chip r" id="wxChip">…</div>
-        <div class="hero-tools"><button id="rotBtn" title="หมุน / หยุดหมุน">⏸</button><button id="frontBtn" title="กลับมุมหน้าบ้าน">🏠</button></div><div class="hero-loading" id="heroLoading">กำลังโหลดโมเดลบ้าน…</div></div>
+        <div class="hero-tools"><button id="rotBtn" title="หมุน / หยุดหมุน">⏸</button><button id="frontBtn" title="กลับมุมหน้าบ้าน">🏠</button></div>
+        <div class="wx-switch" id="wxSwitch" role="group" aria-label="ตัวอย่างสภาพอากาศ">
+          <div class="seg sm"><button data-wx="auto" title="ตามอากาศจริงหรือสถานการณ์">Auto</button><button data-wx="sunny">แดด</button><button data-wx="cloudy">เมฆ</button><button data-wx="rain">ฝน</button></div>
+          <div class="seg sm"><button data-tod="day">กลางวัน</button><button data-tod="night">กลางคืน</button></div>
+        </div>
+        <div class="hero-loading" id="heroLoading">กำลังโหลดโมเดลบ้าน…</div></div>
       <div class="card demo-ctl" id="demoCtl">
         <div class="dc-row"><b>สภาพอากาศ</b><div class="chips"><button data-wx="auto">อัตโนมัติ</button><button data-wx="sunny">☀️ แดดดี</button><button data-wx="cloudy">⛅ ครึ้ม</button><button data-wx="rain">🌧 ฝนตก</button></div></div>
         <div class="dc-row"><b>ช่วงเวลา</b><div class="chips"><button data-tod="auto">อัตโนมัติ</button><button data-tod="day">🌞 กลางวัน</button><button data-tod="night">🌙 กลางคืน</button></div></div>
@@ -101,6 +106,6 @@
   </nav>
   <div class="toast" id="toast"></div>
 </div>
-<script type="module" src="./js/app.js?v=20261203g"></script>
+<script type="module" src="./js/app.js?v=20261203h"></script>
 </body>
 </html>

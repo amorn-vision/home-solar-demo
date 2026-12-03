@@ -1,6 +1,6 @@
 // Pitch/demo UI layer: themes + brand slot, weather & time switcher (real weather via Open-Meteo),
 // demo energy scenarios (incl. EV → home), rotation buttons, fullscreen.
-import { LAT, LON } from './sim.js?v=20261203g';
+import { LAT, LON } from './sim.js?v=20261203h';
 const $ = s => document.querySelector(s);
 const Q = new URLSearchParams(location.search);
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -74,7 +74,7 @@ export function createWeather(getScene, getSnap) {
     } catch (e) { console.info('weather fetch failed', e?.message); }
   }
   document.addEventListener('click', e => {
-    const w = e.target.closest('[data-wx]'); if (w) { W.mode = w.dataset.wx; ls.set('he.wx', W.mode); apply(); }
+    const w = e.target.closest('[data-wx]'); if (w) { W.mode = w.dataset.wx; ls.set('he.wx', W.mode); if (W.mode === 'auto') { W.tod = 'auto'; ls.set('he.tod', 'auto'); } apply(); }
     const t = e.target.closest('[data-tod]'); if (t) { W.tod = t.dataset.tod; ls.set('he.tod', W.tod); apply(); }
   });
   fetchReal(); setInterval(fetchReal, 10 * 60e3);

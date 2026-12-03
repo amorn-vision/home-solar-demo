@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203g';
-import { evStatus } from './ev.js?v=20261203g';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203g';
-import { createWeatherFx } from './wxfx.js?v=20261203g';
-import { createFlow } from './flow.js?v=20261203g';
+import { buildHouse } from './model.js?v=20261203h';
+import { evStatus } from './ev.js?v=20261203h';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203h';
+import { createWeatherFx } from './wxfx.js?v=20261203h';
+import { createFlow } from './flow.js?v=20261203h';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -115,7 +115,7 @@ export async function createScene(el) {
     ['pv', 'SOLAR', '#f5b301', [8.7, 15.2, 4.6], [8.7, 10.2, 5.4]],
     ['home', 'HOME', '#3b8fe0', [-3.2, 6.8, 8.6], [3.4, 5.0, 8.6]],
     ['grid', 'GRID', '#8a96a3', [23.6, 3.4, 12.6], [19.8, 1.2, 10.0]],
-    ['battery', 'BATTERY', '#2fbf71', [27.0, 3.0, -1.0], [14.48, 0.8, 4.2]],
+    ['battery', 'BATTERY', '#2fbf71', [20.6, 8.4, 3.2], [14.48, 0.8, 4.2]],
     ['ev', 'EV', '#ff7a45', [14.6, 0.4, 16.2], [16.6, 0.9, 7.0]],
   ];
   const lblEls = {}, lblMarks = {}, leaderMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
@@ -178,6 +178,32 @@ export async function createScene(el) {
   const ROT_FPS = MOBILE ? 20 : 30, ROT_MAX = MOBILE ? 20000 : 60000, PULSE_FPS = 12; // charging pulse: 12 fps, pauses with the idle timer
   const poke = () => { pulseUntil = performance.now() + ROT_MAX + 6000; }; // idle auto-rotate is slow → low fps is visually the same, far less heat
   const lastPos = new THREE.Vector3(), lastQ = new THREE.Quaternion(); window.__renders = window.__renders || 0;
+  function clampChips() {
+    const box = el.getBoundingClientRect();
+    const avoid = [el.querySelector('.wx-switch'), el.querySelector('.hero-tools'), el.querySelector('#sunChip'), el.querySelector('#wxChip')];
+    const bottoms = [box.top + 8], tops = [box.bottom - 8];
+    for (const n of avoid) {
+      if (!n) continue;
+      const r = n.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      if (r.top - box.top < box.height * 0.45) bottoms.push(r.bottom);
+      if (box.bottom - r.bottom < box.height * 0.45) tops.push(r.top);
+    }
+    const padL = 8, padR = 8, padT = Math.max(...bottoms) - box.top + 6, padB = box.bottom - Math.min(...tops) + 6;
+    for (const [k, mark] of Object.entries(lblMarks)) {
+      if (!mark.obj.visible) continue;
+      const d = lblEls[k];
+      if (!d || d.style.display === 'none') continue;
+      const r = d.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      let dx = 0, dy = 0;
+      if (r.left < box.left + padL) dx += box.left + padL - r.left;
+      if (r.right > box.right - padR) dx += box.right - padR - r.right;
+      if (r.top < box.top + padT) dy += box.top + padT - r.top;
+      if (r.bottom > box.bottom - padB) dy += box.bottom - padB - r.bottom;
+      if (dx || dy) d.style.transform += ` translate(${dx}px, ${dy}px)`;
+    }
+  }
   function requestRender() { if (!raf && active && onScreen && !document.hidden) raf = requestAnimationFrame(frame); }
   function frame(t) {
     raf = 0;
@@ -190,7 +216,7 @@ export async function createScene(el) {
     tween?.(t); controls.update(dt);
     const moved = cam.position.distanceToSquared(lastPos) > 1e-6 || cam.quaternion.angleTo(lastQ) > 5e-5;
     lastPos.copy(cam.position); lastQ.copy(cam.quaternion);
-    renderer.render(scene, cam); labels.render(scene, cam); window.__renders++;
+    renderer.render(scene, cam); labels.render(scene, cam); clampChips(); window.__renders++;
     if (tween || dragging || anim || (moved && performance.now() - endT < 1500)) requestRender(); else lastT = 0;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastT = 0; requestRender(); } });
