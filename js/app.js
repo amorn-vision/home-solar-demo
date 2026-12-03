@@ -1,7 +1,7 @@
-import { createAdapter, Sim } from './data.js?v=20261203h';
-import { applyEv } from './ev.js?v=20261203h';
-import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261203h';
-import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261203h';
+import { createAdapter, Sim } from './data.js?v=20261204a';
+import { applyEv } from './ev.js?v=20261204a';
+import { initThemes, createWeather, createScenarios, initFullscreen } from './hubui.js?v=20261204a';
+import { lineChart, barChart, sankey, miniArea, COLORS, f1, f2, hhmm } from './charts.js?v=20261204a';
 
 const $ = s => document.querySelector(s);
 const ds = await createAdapter();
@@ -11,6 +11,7 @@ if (ds.demo) { $('#scnRow').hidden = false; $('#scnChips').innerHTML = SCN.html;
 const S = { tab: 'home', range: 'today', view: 'chart', snap: null, scene: null, refresh: +(localStorage.getItem('he.refresh') || 5), timer: null };
 const kw = x => f2(Math.abs(x ?? 0));
 const batLine = x => x > 0.05 ? 'Charging' : x < -0.05 ? 'Discharging' : 'Idle';
+const batTh = x => x > 0.05 ? 'ชาร์จ' : x < -0.05 ? 'ดิสชาร์จ' : 'พัก';
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); };
 
 // ---------- theme + brand (js/hubui.js) ----------
@@ -47,16 +48,18 @@ function renderHome(s) {
   $('#cells').innerHTML =
     cell('Solar', COLORS.pv, kw(p.pv), 'kW', `${f1(t.pv)} kWh`) +
     cell('อาคาร', COLORS.home, kw(p.home), 'kW', `${f1(t.home)} kWh`) +
-    cell('แบต', COLORS.battery, (p.battery < -0.05 ? '−' : '') + kw(p.battery), 'kW', `${batLine(p.battery)} · ${Math.round(s.battery.soc_pct)}%`) +
+    cell('แบต', COLORS.battery, (p.battery < -0.05 ? '−' : '') + kw(p.battery), 'kW', `${batTh(p.battery)} · ${Math.round(s.battery.soc_pct)}%`) +
     cell('กริด', COLORS.grid, (p.grid < -0.05 ? '−' : '') + kw(p.grid), 'kW', `ซื้อ ${f1(t.grid_import)}`);
   const ev = s.ev;
   renderEvCard(s);
   $('#homeList').innerHTML =
     item('#energy', '⚡', 'พลังงาน', `ผลิต ${f1(t.pv)} kWh · ใช้ ${f1(t.home + (t.ev || 0))} kWh วันนี้`) +
     item('#energy/flow/today', '🌿', 'โหมดการทำงาน', `Sigenergy · ${EMS_TH[s.plant.ems_mode] || s.plant.ems_mode || '-'} · พึ่งพาตัวเอง ${Math.round(s.self_sufficiency_pct)}% วันนี้`) +
+    item('#weather', '🌤️', 'พยากรณ์อากาศ', 'กรุงเทพฯ · 7 วัน') +
     item('#devices', '🔌', 'อุปกรณ์', `อินเวอร์เตอร์ ${kw(s.inverter.pv_kw)} kW · แบต 2 ก้อน ${Math.round(s.battery.soc_pct)}% · เกตเวย์ ${s.gateway.on_grid ? 'ปกติ' : 'ไฟดับ'}`) +
     item('#settings', '⚙️', 'ตั้งค่า', 'ธีม · การแจ้งเตือน · ข้อมูลระบบ');
   S.scene?.update(s);
+  maybeDrawHomeChart();
   const sun = Sim.sunTimes(Sim.bkk(new Date()));
   $('#sunChip').textContent = `☀ ขึ้น ${hhmm(sun.rise)} · ตก ${hhmm(sun.set)} น.`;
 }
@@ -74,7 +77,7 @@ function renderEvCard(s) {
 
 // weather (Open-Meteo, Bangkok city centre — no key). PV estimate = radiation × kWp × PR.
 async function loadWeather() {
-  const box = $('#weather .wx-body');
+  const box = $('#weather .wx-body'); if (!box) return;
   try {
     const u = 'https://api.open-meteo.com/v1/forecast?latitude=13.75&longitude=100.50&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,shortwave_radiation_sum&timezone=Asia%2FBangkok&forecast_days=7';
     const d = (await (await fetch(u)).json()).daily;
@@ -83,8 +86,7 @@ async function loadWeather() {
     box.className = 'wx-body wx';
     box.innerHTML = d.time.map((t, i) => { const dt = new Date(t + 'T12:00:00+07:00'), est = d.shortwave_radiation_sum[i] / 3.6 * Sim.CFG.pv_kwp * 0.8;
       return `<div class="${i ? '' : 'today'}"><div class="d">${i ? dn[dt.getDay()] : 'วันนี้'}</div><div class="e">${icon(d.weather_code[i])}</div><div class="tmax">${Math.round(d.temperature_2m_max[i])}°</div><div class="tmin">${Math.round(d.temperature_2m_min[i])}°</div><div class="pv" title="คาดการณ์การผลิตจากรังสีแดด">~${Math.round(est)} kWh</div></div>`; }).join('');
-    box.insertAdjacentHTML('afterend', '<p class="note" style="margin:8px 2px 0">~kWh = คาดการณ์การผลิตโซลาร์จากรังสีแดดของวันนั้น</p>');
-  } catch { box.textContent = 'โหลดพยากรณ์อากาศไม่ได้'; }
+  } catch { if (box) box.textContent = 'โหลดพยากรณ์อากาศไม่ได้'; }
 }
 
 // ---------- ENERGY ----------
@@ -95,6 +97,19 @@ const SERIES = [
   { key: 'grid', label: 'กริด (+ซื้อ/−ขาย)', short: 'กริด', color: COLORS.grid },
   { key: 'ev', label: 'EV', color: COLORS.ev },
 ];
+const HOME_SERIES = SERIES.filter(s => s.key !== 'ev');
+async function maybeDrawHomeChart(force = false) {
+  const box = $('#homeChart'); if (!box) return;
+  if (!force && box.querySelector('svg') && S.homeChartAt && (Date.now() - S.homeChartAt < 60e3)) return;
+  S.homeChartAt = Date.now();
+  try {
+    const r = await ds.range('today');
+    if (!r?.points) return;
+    lineChart(box, r.points, HOME_SERIES);
+    const leg = $('#homeLegend');
+    if (leg) leg.innerHTML = HOME_SERIES.map(s => `<span><i style="background:${s.color}"></i>${s.short || s.label}</span>`).join('');
+  } catch (e) { console.warn(e); }
+}
 function share(label, color, v, tot) { const pc = tot > 0 ? v / tot * 100 : 0; return `<div class="share"><div class="top"><span style="color:inherit;font-size:14px">${label}</span><b>${Math.round(pc)}%<span>${f1(v)} kWh</span></b></div><div class="bar"><i style="width:${pc}%;background:${color}"></i></div></div>`; }
 async function renderEnergy() {
   markSeg('#rangeSeg', 'r', S.range); markSeg('#viewSeg', 'v', S.view);
@@ -210,7 +225,7 @@ $('#viewBtn').onclick = () => { if (!S.scene) return; const m = S.scene.mode ===
 
 await poll(); route(); loop(); loadWeather();
 try {
-  const { createScene } = await import('./scene.js?v=20261203h');
+  const { createScene } = await import('./scene.js?v=20261204a');
   S.scene = await createScene($('#hero'));
   $('#heroLoading').remove(); S.scene.setActive(S.tab === 'home'); if (S.snap) S.scene.update(S.snap);
   const rb = $('#rotBtn'); S.scene.rot.onChange(on => { rb.textContent = on ? '⏸' : '▶'; rb.title = on ? 'หยุดหมุน' : 'หมุนบ้าน (จบที่หน้าบ้าน)'; });

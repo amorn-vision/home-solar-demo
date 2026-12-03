@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203h';
-import { evStatus } from './ev.js?v=20261203h';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203h';
-import { createWeatherFx } from './wxfx.js?v=20261203h';
-import { createFlow } from './flow.js?v=20261203h';
+import { buildHouse } from './model.js?v=20261204a';
+import { evStatus } from './ev.js?v=20261204a';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261204a';
+import { createWeatherFx } from './wxfx.js?v=20261204a';
+import { createFlow } from './flow.js?v=20261204a';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -122,7 +122,7 @@ export async function createScene(el) {
   for (const [k, name, col, pos, anchor] of L) {
     const d = document.createElement('div'); d.className = 'scene-lbl' + (k === 'battery' ? ' bat' : '');
     d.innerHTML = k === 'battery'
-      ? `<i style="background:${col}"></i><span class="col"><span class="n">${name}</span><b>–</b><em class="st">Idle</em></span>`
+      ? `<i style="background:${col}"></i><span class="col"><span class="n">${name} –%</span><b>–</b><em class="st">Idle</em></span>`
       : `<i style="background:${col}"></i><span class="n">${name}</span><b>–</b>`;
     const o = new CSS2DObject(d); o.position.fromArray(pos); scene.add(o); lblEls[k] = d;
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...anchor), new THREE.Vector3(...pos)]), leaderMat);
@@ -236,6 +236,9 @@ export async function createScene(el) {
       lblEls.pv.querySelector('b').textContent = fmt(p.pv) + ' kW';
       lblEls.home.querySelector('b').textContent = fmt(p.home) + ' kW';
       lblEls.grid.querySelector('b').textContent = (p.grid > 0.05 ? '↓ ' : p.grid < -0.05 ? '↑ ' : '') + fmt(p.grid) + ' kW';
+      const soc = Math.round(s.battery?.soc_pct ?? 0);
+      const batN = lblEls.battery.querySelector('.n');
+      if (batN) batN.textContent = 'BATTERY ' + soc + '%';
       lblEls.battery.querySelector('b').textContent = (p.battery > 0.05 ? '+' : p.battery < -0.05 ? '−' : '') + fmt(p.battery) + ' kW';
       const batSt = lblEls.battery.querySelector('.st');
       if (batSt) batSt.textContent = p.battery > 0.05 ? 'Charging' : p.battery < -0.05 ? 'Discharging' : 'Idle';
