@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildHouse } from './model.js?v=20261203d';
-import { evStatus } from './ev.js?v=20261203d';
-import { sunPos, sunTimes, bkk } from './sim.js?v=20261203d';
-import { createWeatherFx } from './wxfx.js?v=20261203d';
-import { createFlow } from './flow.js?v=20261203d';
+import { buildHouse } from './model.js?v=20261203e';
+import { evStatus } from './ev.js?v=20261203e';
+import { sunPos, sunTimes, bkk } from './sim.js?v=20261203e';
+import { createWeatherFx } from './wxfx.js?v=20261203e';
+import { createFlow } from './flow.js?v=20261203e';
 
 // House front (road, local +z) azimuth from house.json site.frontAzimuthDeg (real: ~30° NNE per pre-install PV designer). Sun = NOAA-style calc in sim.js.
 let FRONT_AZ = 30;
@@ -29,14 +29,14 @@ export async function createScene(el) {
   el.appendChild(labels.domElement);
 
   const scene = new THREE.Scene();
-  // soft sky gradient + mist
+  // soft sky gradient (no distance fog — it hid the house from some camera angles)
   const sky = document.createElement('canvas'); sky.width = 4; sky.height = 256;
   const g = sky.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
   gr.addColorStop(0, '#b9d3df'); gr.addColorStop(0.55, '#dfe9e6'); gr.addColorStop(1, '#cfdcd2');
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
   scene.background = skyTex;
-  scene.fog = new THREE.Fog(0xd6e3dd, 55, 150);
+  scene.fog = null;
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x3e5a44, 1.3); scene.add(hemi);
   const sunLight = new THREE.DirectionalLight(0xfff1dc, 2.3);
@@ -117,13 +117,15 @@ export async function createScene(el) {
     ['battery', 'BATTERY', '#2fbf71', [27.0, 3.0, -1.0], [14.48, 0.8, 4.2]],
     ['ev', 'EV', '#ff7a45', [14.6, 0.4, 16.2], [16.6, 0.9, 7.0]],
   ];
-  const lblEls = {}, leaderMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
+  const lblEls = {}, lblMarks = {}, leaderMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
   for (const [k, name, col, pos, anchor] of L) {
     const d = document.createElement('div'); d.className = 'scene-lbl';
     d.innerHTML = `<i style="background:${col}"></i><span class="n">${name}</span><b>–</b>`;
     const o = new CSS2DObject(d); o.position.fromArray(pos); scene.add(o); lblEls[k] = d;
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...anchor), new THREE.Vector3(...pos)]), leaderMat));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...anchor), new THREE.Vector3(...pos)]), leaderMat);
+    scene.add(line);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: col })); dot.position.fromArray(anchor); scene.add(dot);
+    lblMarks[k] = { obj: o, line, dot };
   }
 
   // camera / controls
@@ -202,8 +204,11 @@ export async function createScene(el) {
       lblEls.home.querySelector('b').textContent = fmt(p.home) + ' kW';
       lblEls.grid.querySelector('b').textContent = (p.grid > 0.05 ? '↓ ' : p.grid < -0.05 ? '↑ ' : '') + fmt(p.grid) + ' kW';
       lblEls.battery.querySelector('b').textContent = (p.battery > 0.05 ? '+' : p.battery < -0.05 ? '−' : '') + fmt(p.battery) + ' kW';
+      const evOn = Math.abs(p.ev) >= 0.05;
       lblEls.ev.querySelector('b').textContent = (p.ev < -0.05 ? '− ' : '') + fmt(p.ev) + ' kW';
-      lblEls.ev.classList.toggle('dim', !(Math.abs(p.ev) > 0.05));
+      lblEls.ev.classList.toggle('dim', !evOn);
+      const evMk = lblMarks.ev;
+      if (evMk) evMk.obj.visible = evMk.line.visible = evMk.dot.visible = evOn;
       flow.set(p); requestRender();
     },
     setMode, get mode() { return mode; },
@@ -212,6 +217,12 @@ export async function createScene(el) {
     get wx() { return { ...WXR, night: fx.state.night }; },
     rot: { toggle() { rot.on ? stopRot() : startRot(); return rot.on; }, front: goFront, get on() { return rot.on; }, onChange(f) { rot.cb = f; f(rot.on); } },
     flowDebug: () => Object.fromEntries(Object.entries(flow.edges).map(([k, e]) => [k, +e.kw.toFixed(2)])),
+    setView(pos, target) {
+      stopRot();
+      if (pos) cam.position.set(pos[0], pos[1], pos[2]);
+      if (target) controls.target.set(target[0], target[1], target[2]);
+      controls.update(); requestRender();
+    },
     lookSigen(dist = 2.5) {
       const root = house.ev?.sigenstor?.root; if (!root) return false;
       root.updateMatrixWorld(true);

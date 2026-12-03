@@ -30,7 +30,6 @@ export function createWeatherFx({ scene, renderer, hemi, sunLight, center, groun
   // ---- sky
   const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyG = skyC.getContext('2d');
   const skyTex = new THREE.CanvasTexture(skyC); skyTex.colorSpace = THREE.SRGBColorSpace; scene.background = skyTex;
-  const fog = scene.fog;
   // ---- clouds (sprites that drift)
   const ct = cloudTex(), clouds = [];
   const cg = new THREE.Group(); scene.add(cg);
@@ -75,7 +74,7 @@ export function createWeatherFx({ scene, renderer, hemi, sunLight, center, groun
     if (cond === st.cond && night === st.night && st.init) return false;
     st.cond = cond; st.night = night; st.init = true;
     const p = (night ? NIGHT : PRE)[cond];
-    drawSky(p); fog.color.setHex(p.fog); fog.near = cond === 'rain' ? 30 : 55; fog.far = cond === 'rain' ? 105 : cond === 'cloudy' ? 130 : 150;
+    drawSky(p); if (scene.fog) scene.fog = null;
     groundMats.forEach((m, i) => { m.color.copy(baseCol[i]).multiplyScalar(p.ground); m.roughness = cond === 'rain' ? 0.55 : 1; });
     clouds.forEach((s, i) => { const on = i < p.cloud; s.visible = on; s.material.color.setHex(p.cc); s.material.opacity = p.ca * (cond === 'sunny' ? 0.85 : 1); const k = cond === 'sunny' ? 0.8 : 1.15; s.scale.set(s.userData.sc * k * 1.6, s.userData.sc * k * 0.9, 1); });
     rain.visible = !!p.rain; rmat.color.setHex(night ? 0x8fa6cf : 0xcfe0ff); rmat.opacity = night ? 0.5 : 0.6;
